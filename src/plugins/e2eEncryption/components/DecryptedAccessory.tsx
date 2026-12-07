@@ -6,7 +6,7 @@
 import { Button } from "@components/Button";
 import { sendMessage } from "@utils/discord";
 import { Message, MessageAttachment } from "@vencord/discord-types";
-import { ChannelStore, ContextMenuApi, Menu, useEffect, useRef, UserStore, useState } from "@webpack/common";
+import { ChannelStore, ContextMenuApi, Menu, MessageStore, useEffect, useRef, UserStore, useState } from "@webpack/common";
 
 import { decryptAttachmentWithCache, DecryptedAttachmentView, formatBytes } from "../attachments";
 import {
@@ -53,12 +53,51 @@ type DecryptResult =
     }
     | { status: "chkey_invite"; invite: ChannelKeyInvitePayload; isSelf: boolean; };
 
+function isMessageEncrypted(msg: Message | undefined): boolean {
+    if (!msg) return false;
+    return Boolean(
+        parseWirePacket(msg.content)
+        || msg.attachments?.some(att => isEncryptedAttachmentName(att.filename))
+    );
+}
+
+/**
+ * Returns true if this message is visually grouped under an earlier message from the same
+ * author (no own username header) whose encryption status differs from this message's status.
+ */
+function differsFromGroupHeader(message: Message): boolean {
+    if (message.type !== 0) return false; // Replies always render their own header
+    const msgs: Message[] | undefined = (MessageStore.getMessages(message.channel_id) as any)?._array;
+    if (!msgs || msgs.length < 2) return false;
+
+    const idx = msgs.findIndex(m => m.id === message.id);
+    if (idx <= 0) return false;
+
+    const GROUP_WINDOW_MS = 7 * 60 * 1000;
+    const toMs = (ts: any) => (ts instanceof Date ? ts.getTime() : typeof ts?.valueOf === "function" ? Number(ts.valueOf()) : Number(ts) || 0);
+
+    // Walk back to the first message of the current Discord message group
+    let headIdx = idx;
+    while (headIdx > 0) {
+        const cur = msgs[headIdx];
+        const prev = msgs[headIdx - 1];
+        if (!prev || prev.author?.id !== cur.author?.id) break;
+        if (cur.type !== 0) break;
+        if (toMs(cur.timestamp) - toMs(prev.timestamp) > GROUP_WINDOW_MS) break;
+        headIdx--;
+    }
+
+    if (headIdx === idx) return false; // This message IS the group header
+    return isMessageEncrypted(msgs[headIdx]) !== isMessageEncrypted(message);
+}
+
 export function DecryptedAccessory({ message }: { message: Message; }) {
-    const { onlyShowDecrypted } = settings.use(["onlyShowDecrypted"]);
+    const { onlyShowDecrypted, showUnencryptedBadge } = settings.use(["onlyShowDecrypted", "showUnencryptedBadge"]);
     const rootRef = useRef<HTMLDivElement>(null);
     const packet = parseWirePacket(message.content);
     const encryptedAttachments = (message.attachments ?? []).filter(att => isEncryptedAttachmentName(att.filename));
     const [textReady, setTextReady] = useState(false);
+    const statusChangedInGroup = differsFromGroupHeader(message);
 
     // Hide raw [E2EE2:...] ciphertext & raw .e2ee.bin attachment cards when onlyShowDecrypted is enabled
     useEffect(() => {
@@ -99,10 +138,39 @@ export function DecryptedAccessory({ message }: { message: Message; }) {
         };
     }, [onlyShowDecrypted, message.id, Boolean(packet), textReady, encryptedAttachments.length]);
 
-    if (!packet && encryptedAttachments.length === 0) return null;
+    // Unencrypted follow-up grouped under an encrypted header -> show explicit red Unencrypted badge
+    if (!packet && encryptedAttachments.length === 0) {
+        if (!showUnencryptedBadge || !statusChangedInGroup) return null;
+        const channel = ChannelStore.getChannel(message.channel_id);
+        return (
+            <div className={cl("inline-status-row")}>
+                <span
+                    role="button"
+                    tabIndex={0}
+                    className={cl("msg-badge", "msg-badge-unencrypted", "inline-badge")}
+                    onClick={() => openE2eeModal(channel)}
+                >
+                    <span>🔓 Unencrypted</span>
+                </span>
+            </div>
+        );
+    }
 
     return (
         <div ref={rootRef} className={cl("root")}>
+            {statusChangedInGroup && onlyShowDecrypted && (
+                <div className={cl("inline-status-row")}>
+                    <span
+                        role="button"
+                        tabIndex={0}
+                        className={cl("msg-badge", "msg-badge-decrypted", "inline-badge")}
+                        onClick={() => openE2eeModal(ChannelStore.getChannel(message.channel_id))}
+                    >
+                        <LockIcon width={11} height={11} />
+                        <span>{encryptedAttachments.length > 0 ? "E2EE File" : "E2EE"}</span>
+                    </span>
+                </div>
+            )}
             {packet && (
                 <DecryptedAccessoryInner
                     message={message}
