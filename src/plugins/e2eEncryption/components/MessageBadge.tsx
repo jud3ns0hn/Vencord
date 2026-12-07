@@ -1,6 +1,6 @@
 /*
  * Vencord Plugin: E2EEncryption (v2 — Hybrid Post-Quantum)
- * Message header decoration badge showing encryption/decryption status next to every E2EE message & file.
+ * Message header decoration badge showing encryption/decryption/unencrypted status next to every message & file.
  */
 
 import { MessageDecorationProps } from "@api/MessageDecorations";
@@ -8,19 +8,65 @@ import { Tooltip } from "@webpack/common";
 
 import { isEncryptedAttachmentName, parseWirePacket } from "../crypto";
 import { getDmPeerId, isDmChannel } from "../protocol";
+import { settings } from "../settings";
 import { getChannelRecord, getPeer, resolveChannelKeyById, useE2eeState } from "../storage";
 import { openE2eeModal } from "./E2eeModal";
-import { cl, KeyIcon, LockIcon } from "./Icons";
+import { cl, KeyIcon, LockIcon, UnlockIcon } from "./Icons";
 
 export function E2eeMessageBadge({ message, channel }: MessageDecorationProps) {
     useE2eeState();
+    const { showUnencryptedBadge } = settings.use(["showUnencryptedBadge"]);
 
     const packet = parseWirePacket(message.content);
     const hasEncryptedFiles = Boolean(
         message.attachments?.some(att => isEncryptedAttachmentName(att.filename))
     );
 
-    if (!packet && !hasEncryptedFiles) return null;
+    // Unencrypted normal message / reply
+    if (!packet && !hasEncryptedFiles) {
+        if (!showUnencryptedBadge) return null;
+        // Skip system/join/call notices (keep normal messages=0 and replies=19)
+        if (message.type !== 0 && message.type !== 19) return null;
+        if (message.author?.bot && !message.content && !message.attachments?.length) return null;
+
+        const dm = isDmChannel(channel);
+        const peerId = dm ? getDmPeerId(channel) : null;
+        const hasKey = dm
+            ? Boolean(peerId && getPeer(peerId))
+            : Boolean(getChannelRecord(message.channel_id));
+
+        const tooltip = hasKey
+            ? "Unencrypted message — E2EE was off when this was sent (click to open E2EE settings)"
+            : dm
+                ? "Unencrypted message — no E2EE key exchanged yet (click to send handshake)"
+                : "Unencrypted message — channel E2EE not configured (click to configure)";
+
+        return (
+            <Tooltip text={tooltip}>
+                {tooltipProps => (
+                    <span
+                        {...tooltipProps}
+                        role="button"
+                        tabIndex={0}
+                        className={cl("msg-badge", "msg-badge-unencrypted")}
+                        onClick={e => {
+                            e.stopPropagation();
+                            openE2eeModal(channel);
+                        }}
+                        onKeyDown={e => {
+                            if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                openE2eeModal(channel);
+                            }
+                        }}
+                    >
+                        <UnlockIcon width={11} height={11} />
+                        <span>Unencrypted</span>
+                    </span>
+                )}
+            </Tooltip>
+        );
+    }
 
     let variant: "decrypted" | "locked" | "handshake" = "decrypted";
     let label = "E2EE";

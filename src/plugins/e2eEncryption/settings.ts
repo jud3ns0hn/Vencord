@@ -32,6 +32,11 @@ export const settings = definePluginSettings({
         description: "Show encryption header badge on decrypted messages",
         default: true
     },
+    showUnencryptedBadge: {
+        type: OptionType.BOOLEAN,
+        description: "Show an unlocked icon badge next to unencrypted messages",
+        default: true
+    },
     showStatusToasts: {
         type: OptionType.BOOLEAN,
         description: "Show toast notifications for handshakes and status changes",
