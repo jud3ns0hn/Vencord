@@ -6,7 +6,7 @@
 import { Button } from "@components/Button";
 import { sendMessage } from "@utils/discord";
 import { Message, MessageAttachment } from "@vencord/discord-types";
-import { ChannelStore, ContextMenuApi, Menu, openModal, ReactDOM, useEffect, UserStore, useState } from "@webpack/common";
+import { ChannelStore, ContextMenuApi, Menu, useEffect, UserStore, useState } from "@webpack/common";
 
 import { decryptAttachmentWithCache, DecryptedAttachmentView, formatBytes } from "../attachments";
 import {
@@ -119,130 +119,140 @@ function saveDecryptedFile(view: DecryptedAttachmentView) {
     a.remove();
 }
 
-function MediaLightboxModal({
-    view,
-    kind,
-    onClose
-}: {
-    view: DecryptedAttachmentView;
-    kind: "image" | "video";
-    onClose: () => void;
-}) {
-    const [zoomed, setZoomed] = useState(false);
-    const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; } | null>(null);
+/**
+ * Pure top-level DOM lightbox mounted directly on document.body so Discord's modal
+ * layers/transforms can never swallow or hide the right-click Copy/Save context menu.
+ */
+function openNativeMediaLightbox(view: DecryptedAttachmentView, kind: "image" | "video") {
+    // Remove any existing lightbox first
+    document.querySelectorAll(".vc-e2ee-overlay, .vc-e2ee-ctx-menu").forEach(el => el.remove());
 
-    useEffect(() => {
-        if (!ctxMenu) return;
-        const closeMenu = (ev: MouseEvent) => {
-            if (ev.button === 0) setCtxMenu(null);
-        };
-        const onKey = (ev: KeyboardEvent) => {
-            if (ev.key === "Escape") setCtxMenu(null);
-        };
-        window.addEventListener("mousedown", closeMenu);
-        window.addEventListener("keydown", onKey);
-        return () => {
-            window.removeEventListener("mousedown", closeMenu);
-            window.removeEventListener("keydown", onKey);
-        };
-    }, [ctxMenu]);
+    let zoomed = false;
+    let menuEl: HTMLDivElement | null = null;
 
-    const handleContextMenu = (e: React.MouseEvent) => {
-        e.preventDefault();
-        e.stopPropagation();
-        const x = Math.min(e.clientX, window.innerWidth - 180);
-        const y = Math.min(e.clientY, window.innerHeight - 130);
-        setCtxMenu({ x: Math.max(8, x), y: Math.max(8, y) });
+    const closeMenu = () => {
+        if (menuEl) {
+            menuEl.remove();
+            menuEl = null;
+        }
     };
 
-    return (
-        <div
-            className={cl("lightbox-backdrop")}
-            onClick={() => {
-                if (ctxMenu) setCtxMenu(null);
-                else onClose();
-            }}
-            onContextMenu={e => {
-                e.preventDefault();
-                setCtxMenu(null);
-            }}
-        >
-            <div
-                className={cl("lightbox-content")}
-                onClick={e => {
-                    e.stopPropagation();
-                    if (ctxMenu) setCtxMenu(null);
-                }}
-                onContextMenu={handleContextMenu}
-            >
-                {kind === "image" ? (
-                    <img
-                        src={view.blobUrl}
-                        alt={view.name}
-                        className={cl("lightbox-img", zoomed ? "lightbox-img-zoomed" : undefined)}
-                        onClick={() => {
-                            if (ctxMenu) setCtxMenu(null);
-                            else setZoomed(z => !z);
-                        }}
-                        onContextMenu={handleContextMenu}
-                    />
-                ) : (
-                    <video
-                        src={view.blobUrl}
-                        controls
-                        autoPlay
-                        className={cl("lightbox-video")}
-                        onContextMenu={handleContextMenu}
-                    />
-                )}
-            </div>
-            {ctxMenu && ReactDOM.createPortal(
-                <div
-                    className={cl("ctx-menu")}
-                    style={{ left: ctxMenu.x, top: ctxMenu.y }}
-                    onMouseDown={e => e.stopPropagation()}
-                    onClick={e => e.stopPropagation()}
-                    onContextMenu={e => e.preventDefault()}
-                >
-                    {kind === "image" && (
-                        <button
-                            type="button"
-                            className={cl("ctx-item")}
-                            onClick={() => {
-                                setCtxMenu(null);
-                                void copyDecryptedImage(view);
-                            }}
-                        >
-                            Copy Image
-                        </button>
-                    )}
-                    <button
-                        type="button"
-                        className={cl("ctx-item")}
-                        onClick={() => {
-                            setCtxMenu(null);
-                            saveDecryptedFile(view);
-                        }}
-                    >
-                        {kind === "image" ? "Save Image" : "Save Video"}
-                    </button>
-                    {kind === "image" && (
-                        <button
-                            type="button"
-                            className={cl("ctx-item")}
-                            onClick={() => {
-                                setCtxMenu(null);
-                                setZoomed(z => !z);
-                            }}
-                        >
-                            {zoomed ? "Fit to Screen" : "Zoom"}
-                        </button>
-                    )}
-                </div>,
-                document.body
-            )}
-        </div>
-    );
+    const closeAll = () => {
+        closeMenu();
+        overlay.remove();
+        window.removeEventListener("keydown", onKeyDown, true);
+        window.removeEventListener("mousedown", onWindowMouseDown, true);
+    };
+
+    const onKeyDown = (ev: KeyboardEvent) => {
+        if (ev.key === "Escape") {
+            ev.preventDefault();
+            ev.stopPropagation();
+            if (menuEl) closeMenu();
+            else closeAll();
+        }
+    };
+
+    const onWindowMouseDown = (ev: MouseEvent) => {
+        if (menuEl && !menuEl.contains(ev.target as Node) && ev.button === 0) {
+            closeMenu();
+        }
+    };
+
+    const overlay = document.createElement("div");
+    overlay.className = cl("overlay");
+    overlay.addEventListener("click", () => {
+        if (menuEl) closeMenu();
+        else closeAll();
+    });
+    overlay.addEventListener("contextmenu", ev => {
+        ev.preventDefault();
+        closeMenu();
+    });
+
+    const content = document.createElement("div");
+    content.className = cl("lightbox-content");
+    content.addEventListener("click", ev => {
+        ev.stopPropagation();
+        if (menuEl) closeMenu();
+    });
+
+    const openContextMenuAt = (ev: MouseEvent) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        closeMenu();
+
+        const menu = document.createElement("div");
+        menu.className = cl("ctx-menu");
+        const x = Math.max(8, Math.min(ev.clientX, window.innerWidth - 185));
+        const y = Math.max(8, Math.min(ev.clientY, window.innerHeight - 135));
+        menu.style.left = `${x}px`;
+        menu.style.top = `${y}px`;
+        menu.addEventListener("mousedown", e => e.stopPropagation());
+        menu.addEventListener("click", e => e.stopPropagation());
+        menu.addEventListener("contextmenu", e => e.preventDefault());
+
+        const addItem = (label: string, onClick: () => void) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = cl("ctx-item");
+            btn.textContent = label;
+            btn.addEventListener("click", () => {
+                closeMenu();
+                onClick();
+            });
+            menu.appendChild(btn);
+        };
+
+        if (kind === "image") {
+            addItem("Copy Image", () => void copyDecryptedImage(view));
+        }
+        addItem(kind === "image" ? "Save Image" : "Save Video", () => saveDecryptedFile(view));
+        if (kind === "image") {
+            addItem(zoomed ? "Fit to Screen" : "Zoom", () => {
+                zoomed = !zoomed;
+                mediaEl.classList.toggle(cl("lightbox-img-zoomed"), zoomed);
+            });
+        }
+
+        document.body.appendChild(menu);
+        menuEl = menu;
+    };
+
+    let mediaEl: HTMLElement;
+    if (kind === "image") {
+        const img = document.createElement("img");
+        img.src = view.blobUrl;
+        img.alt = view.name;
+        img.className = cl("lightbox-img");
+        img.addEventListener("click", ev => {
+            ev.stopPropagation();
+            if (menuEl) {
+                closeMenu();
+                return;
+            }
+            zoomed = !zoomed;
+            img.classList.toggle(cl("lightbox-img-zoomed"), zoomed);
+        });
+        img.addEventListener("contextmenu", openContextMenuAt);
+        mediaEl = img;
+    } else {
+        const video = document.createElement("video");
+        video.src = view.blobUrl;
+        video.controls = true;
+        video.autoplay = true;
+        video.className = cl("lightbox-video");
+        video.addEventListener("contextmenu", openContextMenuAt);
+        mediaEl = video;
+    }
+
+    content.addEventListener("contextmenu", openContextMenuAt);
+    content.appendChild(mediaEl);
+    overlay.appendChild(content);
+    document.body.appendChild(overlay);
+
+    window.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("mousedown", onWindowMouseDown, true);
 }
 
 function DecryptedAttachmentCard({
@@ -334,9 +344,7 @@ function DecryptedAttachmentCard({
     };
 
     const openMediaLightbox = (kind: "image" | "video") => {
-        openModal(modalProps => (
-            <MediaLightboxModal view={view} kind={kind} onClose={modalProps.onClose} />
-        ));
+        openNativeMediaLightbox(view, kind);
     };
 
     return (

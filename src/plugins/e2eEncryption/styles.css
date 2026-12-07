@@ -242,6 +242,17 @@
     opacity: 1;
 }
 
+.vc-e2ee-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 2147483646;
+    background: rgba(0, 0, 0, 0.85);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+}
+
 .vc-e2ee-lightbox-backdrop {
     display: flex;
     align-items: center;
