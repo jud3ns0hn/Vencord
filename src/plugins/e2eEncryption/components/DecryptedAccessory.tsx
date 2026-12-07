@@ -4,9 +4,9 @@
  */
 
 import { Button } from "@components/Button";
-import { sendMessage } from "@utils/discord";
+import { openImageModal, sendMessage } from "@utils/discord";
 import { Message, MessageAttachment } from "@vencord/discord-types";
-import { ChannelStore, useEffect, UserStore, useState } from "@webpack/common";
+import { ChannelStore, openModal, useEffect, UserStore, useState } from "@webpack/common";
 
 import { decryptAttachmentWithCache, DecryptedAttachmentView, formatBytes } from "../attachments";
 import {
@@ -130,6 +130,38 @@ function DecryptedAttachmentCard({
     const isVideo = view.mimeType.startsWith("video/");
     const isAudio = view.mimeType.startsWith("audio/");
 
+    const openVideoLightbox = () => {
+        openModal(modalProps => (
+            <div
+                className={cl("lightbox-backdrop")}
+                onClick={modalProps.onClose}
+            >
+                <div
+                    className={cl("lightbox-content")}
+                    onClick={e => e.stopPropagation()}
+                >
+                    <video
+                        src={view.blobUrl}
+                        controls
+                        autoPlay
+                        className={cl("lightbox-video")}
+                    />
+                    <div className={cl("lightbox-footer")}>
+                        <span>{view.name} ({formatBytes(view.size)})</span>
+                        <div className={cl("row")}>
+                            <a href={view.blobUrl} download={view.name} className={cl("copy-btn")}>
+                                Download
+                            </a>
+                            <button type="button" className={cl("copy-btn")} onClick={modalProps.onClose}>
+                                Close
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        ));
+    };
+
     return (
         <div className={cl("box", "decrypted")}>
             <div className={cl("header")}>
@@ -137,6 +169,15 @@ function DecryptedAttachmentCard({
                 <span>
                     Post-Quantum Encrypted {isImage ? "Image / GIF" : isVideo ? "Video" : isAudio ? "Audio" : "File"} • {view.name} ({formatBytes(view.size)})
                 </span>
+                {isVideo && (
+                    <button
+                        type="button"
+                        className={cl("copy-btn")}
+                        onClick={openVideoLightbox}
+                    >
+                        Expand
+                    </button>
+                )}
                 <a
                     href={view.blobUrl}
                     download={view.name}
@@ -150,7 +191,16 @@ function DecryptedAttachmentCard({
                     src={view.blobUrl}
                     alt={view.name}
                     className={cl("media-img")}
-                    onClick={() => window.open(view.blobUrl, "_blank", "noopener,noreferrer")}
+                    onClick={e => {
+                        const img = e.currentTarget;
+                        openImageModal({
+                            url: view.blobUrl,
+                            original: view.blobUrl,
+                            width: img.naturalWidth || 800,
+                            height: img.naturalHeight || 600,
+                            alt: view.name
+                        });
+                    }}
                 />
             )}
             {isVideo && (
