@@ -37,6 +37,11 @@ export const settings = definePluginSettings({
         description: "Show an unlocked icon badge next to unencrypted messages",
         default: true
     },
+    onlyShowDecrypted: {
+        type: OptionType.BOOLEAN,
+        description: "Only show decrypted content (hides raw [E2EE2:...] ciphertext & .e2ee.bin files so encrypted chats look like normal Discord messages)",
+        default: true
+    },
     showStatusToasts: {
         type: OptionType.BOOLEAN,
         description: "Show toast notifications for handshakes and status changes",

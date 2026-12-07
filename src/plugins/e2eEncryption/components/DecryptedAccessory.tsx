@@ -6,7 +6,7 @@
 import { Button } from "@components/Button";
 import { sendMessage } from "@utils/discord";
 import { Message, MessageAttachment } from "@vencord/discord-types";
-import { ChannelStore, ContextMenuApi, Menu, useEffect, UserStore, useState } from "@webpack/common";
+import { ChannelStore, ContextMenuApi, Menu, useEffect, useRef, UserStore, useState } from "@webpack/common";
 
 import { decryptAttachmentWithCache, DecryptedAttachmentView, formatBytes } from "../attachments";
 import {
@@ -54,20 +54,70 @@ type DecryptResult =
     | { status: "chkey_invite"; invite: ChannelKeyInvitePayload; isSelf: boolean; };
 
 export function DecryptedAccessory({ message }: { message: Message; }) {
+    const { onlyShowDecrypted } = settings.use(["onlyShowDecrypted"]);
+    const rootRef = useRef<HTMLDivElement>(null);
     const packet = parseWirePacket(message.content);
     const encryptedAttachments = (message.attachments ?? []).filter(att => isEncryptedAttachmentName(att.filename));
+    const [textReady, setTextReady] = useState(false);
+
+    // Hide raw [E2EE2:...] ciphertext & raw .e2ee.bin attachment cards when onlyShowDecrypted is enabled
+    useEffect(() => {
+        const root = rootRef.current;
+        if (!root) return;
+
+        const hiddenEls: HTMLElement[] = [];
+        const hideEl = (el: HTMLElement | null) => {
+            if (!el) return;
+            el.classList.add(cl("hidden-raw"));
+            hiddenEls.push(el);
+        };
+
+        if (onlyShowDecrypted) {
+            if (packet && textReady) {
+                const rawContent = document.getElementById(`message-content-${message.id}`);
+                hideEl(rawContent);
+            }
+
+            if (encryptedAttachments.length > 0) {
+                const accessories = document.getElementById(`message-accessories-${message.id}`);
+                if (accessories) {
+                    for (const child of Array.from(accessories.children)) {
+                        const el = child as HTMLElement;
+                        if (el === root || el.contains(root) || root.contains(el)) continue;
+                        if (el.textContent?.toLowerCase().includes(".e2ee.bin")) {
+                            hideEl(el);
+                        }
+                    }
+                }
+            }
+        }
+
+        return () => {
+            for (const el of hiddenEls) {
+                el.classList.remove(cl("hidden-raw"));
+            }
+        };
+    }, [onlyShowDecrypted, message.id, Boolean(packet), textReady, encryptedAttachments.length]);
 
     if (!packet && encryptedAttachments.length === 0) return null;
 
     return (
-        <div>
-            {packet && <DecryptedAccessoryInner message={message} packet={packet} />}
+        <div ref={rootRef} className={cl("root")}>
+            {packet && (
+                <DecryptedAccessoryInner
+                    message={message}
+                    packet={packet}
+                    onlyShowDecrypted={onlyShowDecrypted}
+                    onReadyChange={setTextReady}
+                />
+            )}
             {encryptedAttachments.map(att => (
                 <DecryptedAttachmentCard
                     key={att.id}
                     attachment={att}
                     channelId={message.channel_id}
                     authorId={message.author?.id}
+                    onlyShowDecrypted={onlyShowDecrypted}
                 />
             ))}
         </div>
@@ -271,11 +321,13 @@ function openNativeMediaLightbox(view: DecryptedAttachmentView, kind: "image" | 
 function DecryptedAttachmentCard({
     attachment,
     channelId,
-    authorId
+    authorId,
+    onlyShowDecrypted
 }: {
     attachment: MessageAttachment;
     channelId: string;
     authorId?: string;
+    onlyShowDecrypted: boolean;
 }) {
     const state = useE2eeState();
     const [view, setView] = useState<DecryptedAttachmentView | null>(null);
@@ -360,6 +412,37 @@ function DecryptedAttachmentCard({
         openNativeMediaLightbox(view, kind);
     };
 
+    if (onlyShowDecrypted && (isImage || isVideo || isAudio)) {
+        return (
+            <div className={cl("seamless-media")}>
+                {isImage && (
+                    <img
+                        src={view.blobUrl}
+                        alt={view.name}
+                        className={cl("media-img", "media-seamless")}
+                        onClick={() => openMediaLightbox("image")}
+                        onContextMenu={e => openMediaContextMenu(e, true)}
+                    />
+                )}
+                {isVideo && (
+                    <video
+                        src={view.blobUrl}
+                        controls
+                        className={cl("media-video", "media-seamless")}
+                        onContextMenu={e => openMediaContextMenu(e, true)}
+                    />
+                )}
+                {isAudio && (
+                    <audio
+                        src={view.blobUrl}
+                        controls
+                        className={cl("media-audio")}
+                    />
+                )}
+            </div>
+        );
+    }
+
     return (
         <div className={cl("box", "decrypted")}>
             <div className={cl("header")}>
@@ -412,7 +495,17 @@ function DecryptedAttachmentCard({
     );
 }
 
-function DecryptedAccessoryInner({ message, packet }: { message: Message; packet: WirePacket; }) {
+function DecryptedAccessoryInner({
+    message,
+    packet,
+    onlyShowDecrypted,
+    onReadyChange
+}: {
+    message: Message;
+    packet: WirePacket;
+    onlyShowDecrypted: boolean;
+    onReadyChange: (ready: boolean) => void;
+}) {
     const state = useE2eeState();
     const { showKeyFingerprintBadge } = settings.use(["showKeyFingerprintBadge"]);
     const [result, setResult] = useState<DecryptResult>({ status: "loading" });
@@ -577,6 +670,11 @@ function DecryptedAccessoryInner({ message, packet }: { message: Message; packet
         return () => { cancelled = true; };
     }, [message.id, message.content, state.identity?.p384PublicKeyB64, state.peers, state.channels]);
 
+    useEffect(() => {
+        const ready = result.status === "decrypted" || result.status === "handshake" || result.status === "chkey_invite";
+        onReadyChange(ready);
+    }, [result.status, onReadyChange]);
+
     const channel = ChannelStore.getChannel(message.channel_id);
 
     if (result.status === "loading") {
@@ -682,6 +780,14 @@ function DecryptedAccessoryInner({ message, packet }: { message: Message; packet
                         </Button>
                     </div>
                 )}
+            </div>
+        );
+    }
+
+    if (onlyShowDecrypted) {
+        return (
+            <div className={cl("seamless-text")}>
+                {result.plaintext}
             </div>
         );
     }
