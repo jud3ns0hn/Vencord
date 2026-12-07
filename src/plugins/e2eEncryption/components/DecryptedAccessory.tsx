@@ -6,7 +6,7 @@
 import { Button } from "@components/Button";
 import { sendMessage } from "@utils/discord";
 import { Message, MessageAttachment } from "@vencord/discord-types";
-import { ChannelStore, openModal, useEffect, UserStore, useState } from "@webpack/common";
+import { ChannelStore, ContextMenuApi, Menu, openModal, useEffect, UserStore, useState } from "@webpack/common";
 
 import { decryptAttachmentWithCache, DecryptedAttachmentView, formatBytes } from "../attachments";
 import {
@@ -74,6 +74,51 @@ export function DecryptedAccessory({ message }: { message: Message; }) {
     );
 }
 
+async function copyDecryptedImage(view: DecryptedAttachmentView) {
+    try {
+        const res = await fetch(view.blobUrl);
+        const blob = await res.blob();
+        const rawBytes = new Uint8Array(await blob.arrayBuffer());
+
+        // Prefer Discord Desktop's native clipboard image copier when available
+        const nativeCopy = (window as any).DiscordNative?.clipboard?.copyImage;
+        if (typeof nativeCopy === "function") {
+            nativeCopy(rawBytes, view.name);
+            showE2eeToast("Image copied to clipboard!", "success");
+            return;
+        }
+
+        // Web Clipboard API requires PNG
+        let pngBlob: Blob = blob;
+        if (blob.type !== "image/png") {
+            const bitmap = await createImageBitmap(blob);
+            const canvas = document.createElement("canvas");
+            canvas.width = bitmap.width;
+            canvas.height = bitmap.height;
+            const ctx = canvas.getContext("2d");
+            ctx?.drawImage(bitmap, 0, 0);
+            bitmap.close();
+            pngBlob = await new Promise<Blob>((resolve, reject) => {
+                canvas.toBlob(b => (b ? resolve(b) : reject(new Error("PNG conversion failed"))), "image/png");
+            });
+        }
+
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": pngBlob })]);
+        showE2eeToast("Image copied to clipboard!", "success");
+    } catch (err) {
+        showE2eeToast(`Failed to copy image: ${String(err)}`, "critical");
+    }
+}
+
+function saveDecryptedFile(view: DecryptedAttachmentView) {
+    const a = document.createElement("a");
+    a.href = view.blobUrl;
+    a.download = view.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+}
+
 function DecryptedAttachmentCard({
     attachment,
     channelId,
@@ -130,6 +175,38 @@ function DecryptedAttachmentCard({
     const isVideo = view.mimeType.startsWith("video/");
     const isAudio = view.mimeType.startsWith("audio/");
 
+    const openMediaContextMenu = (e: React.MouseEvent, allowPreview: boolean) => {
+        e.preventDefault();
+        e.stopPropagation();
+        ContextMenuApi.openContextMenu(e, () => (
+            <Menu.Menu
+                navId="vc-e2ee-media-context"
+                onClose={ContextMenuApi.closeContextMenu}
+                aria-label="Encrypted Media Actions"
+            >
+                {isImage && (
+                    <Menu.MenuItem
+                        id="vc-e2ee-copy-image"
+                        label="Copy Image"
+                        action={() => void copyDecryptedImage(view)}
+                    />
+                )}
+                <Menu.MenuItem
+                    id="vc-e2ee-save-file"
+                    label={isImage ? "Save Image" : isVideo ? "Save Video" : "Save File"}
+                    action={() => saveDecryptedFile(view)}
+                />
+                {allowPreview && (isImage || isVideo) && (
+                    <Menu.MenuItem
+                        id="vc-e2ee-open-preview"
+                        label="Open Preview"
+                        action={() => openMediaLightbox(isImage ? "image" : "video")}
+                    />
+                )}
+            </Menu.Menu>
+        ));
+    };
+
     const openMediaLightbox = (kind: "image" | "video") => {
         function LightboxInner({ onClose }: { onClose: () => void; }) {
             const [zoomed, setZoomed] = useState(false);
@@ -143,6 +220,7 @@ function DecryptedAttachmentCard({
                                 alt={view!.name}
                                 className={cl("lightbox-img", zoomed ? "lightbox-img-zoomed" : undefined)}
                                 onClick={() => setZoomed(z => !z)}
+                                onContextMenu={e => openMediaContextMenu(e, false)}
                             />
                         ) : (
                             <video
@@ -150,19 +228,25 @@ function DecryptedAttachmentCard({
                                 controls
                                 autoPlay
                                 className={cl("lightbox-video")}
+                                onContextMenu={e => openMediaContextMenu(e, false)}
                             />
                         )}
                         <div className={cl("lightbox-footer")}>
                             <span>{view!.name} ({formatBytes(view!.size)})</span>
                             <div className={cl("row")}>
                                 {kind === "image" && (
-                                    <button type="button" className={cl("copy-btn")} onClick={() => setZoomed(z => !z)}>
-                                        {zoomed ? "Fit to Screen" : "Zoom"}
-                                    </button>
+                                    <>
+                                        <button type="button" className={cl("copy-btn")} onClick={() => void copyDecryptedImage(view!)}>
+                                            Copy Image
+                                        </button>
+                                        <button type="button" className={cl("copy-btn")} onClick={() => setZoomed(z => !z)}>
+                                            {zoomed ? "Fit to Screen" : "Zoom"}
+                                        </button>
+                                    </>
                                 )}
-                                <a href={view!.blobUrl} download={view!.name} className={cl("copy-btn")}>
-                                    Download
-                                </a>
+                                <button type="button" className={cl("copy-btn")} onClick={() => saveDecryptedFile(view!)}>
+                                    Save
+                                </button>
                                 <button type="button" className={cl("copy-btn")} onClick={onClose}>
                                     Close
                                 </button>
@@ -206,6 +290,7 @@ function DecryptedAttachmentCard({
                     alt={view.name}
                     className={cl("media-img")}
                     onClick={() => openMediaLightbox("image")}
+                    onContextMenu={e => openMediaContextMenu(e, true)}
                 />
             )}
             {isVideo && (
@@ -213,6 +298,7 @@ function DecryptedAttachmentCard({
                     src={view.blobUrl}
                     controls
                     className={cl("media-video")}
+                    onContextMenu={e => openMediaContextMenu(e, true)}
                 />
             )}
             {isAudio && (
