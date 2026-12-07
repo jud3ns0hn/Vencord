@@ -26,7 +26,7 @@
     border-radius: 8px;
     border-left: 3px solid var(--status-positive, #23a55a);
     background: var(--background-secondary, rgba(35, 165, 90, 0.08));
-    color: var(--text-normal);
+    color: var(--text-default, var(--text-normal));
     font-size: 0.95rem;
     line-height: 1.375rem;
     max-width: 100%;
@@ -74,7 +74,7 @@
 
 .vc-e2ee-plaintext {
     white-space: pre-wrap;
-    color: var(--text-normal);
+    color: var(--text-default, var(--text-normal));
     user-select: text;
 }
 
@@ -84,7 +84,7 @@
     padding: 1px 6px;
     border-radius: 4px;
     background: var(--background-tertiary);
-    color: var(--text-normal);
+    color: var(--text-default, var(--text-normal));
 }
 
 .vc-e2ee-copy-btn {
@@ -99,7 +99,7 @@
 }
 
 .vc-e2ee-copy-btn:hover {
-    color: var(--text-normal);
+    color: var(--text-default, var(--text-normal));
     border-color: var(--interactive-hover);
 }
 
@@ -147,7 +147,7 @@
     font-family: var(--font-code);
     font-size: 0.85rem;
     letter-spacing: 0.04em;
-    color: var(--text-normal);
+    color: var(--text-default, var(--text-normal));
     user-select: all;
 }
 
@@ -298,7 +298,7 @@
     justify-content: space-between;
     width: 100%;
     gap: 12px;
-    color: var(--text-normal);
+    color: var(--text-default, var(--text-normal));
     font-size: 0.85rem;
 }
 
@@ -340,7 +340,7 @@
 
 .vc-e2ee-seamless-text {
     white-space: pre-wrap;
-    color: var(--text-normal);
+    color: var(--text-default, var(--text-normal));
     font-size: 1rem;
     line-height: 1.375rem;
     word-break: break-word;
