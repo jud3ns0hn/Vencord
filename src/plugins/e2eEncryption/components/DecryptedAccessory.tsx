@@ -210,13 +210,27 @@ function openNativeMediaLightbox(view: DecryptedAttachmentView, kind: "image" | 
         addItem(kind === "image" ? "Save Image" : "Save Video", () => saveDecryptedFile(view));
         if (kind === "image") {
             addItem(zoomed ? "Fit to Screen" : "Zoom", () => {
-                zoomed = !zoomed;
-                mediaEl.classList.toggle(cl("lightbox-img-zoomed"), zoomed);
+                toggleZoom();
             });
         }
 
         document.body.appendChild(menu);
         menuEl = menu;
+    };
+
+    const toggleZoom = () => {
+        if (!(mediaEl instanceof HTMLImageElement)) return;
+        zoomed = !zoomed;
+        mediaEl.classList.toggle(cl("lightbox-img-zoomed"), zoomed);
+        if (zoomed) {
+            const baseW = mediaEl.clientWidth || mediaEl.naturalWidth || 600;
+            const targetW = Math.max(Math.round(baseW * 1.85), Math.round((mediaEl.naturalWidth || baseW) * 1.5));
+            mediaEl.style.width = `${targetW}px`;
+            mediaEl.style.height = "auto";
+        } else {
+            mediaEl.style.width = "";
+            mediaEl.style.height = "";
+        }
     };
 
     let mediaEl: HTMLElement;
@@ -231,8 +245,7 @@ function openNativeMediaLightbox(view: DecryptedAttachmentView, kind: "image" | 
                 closeMenu();
                 return;
             }
-            zoomed = !zoomed;
-            img.classList.toggle(cl("lightbox-img-zoomed"), zoomed);
+            toggleZoom();
         });
         img.addEventListener("contextmenu", openContextMenuAt);
         mediaEl = img;
