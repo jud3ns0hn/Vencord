@@ -1,0 +1,173 @@
+/*
+ * Vencord Userplugin: E2EEncryption
+ * Discord-native styling using theme CSS variables.
+ */
+
+.vc-e2ee-icon {
+    display: inline-block;
+    vertical-align: middle;
+}
+
+.vc-e2ee-btn-active {
+    color: var(--status-positive, #23a55a);
+}
+
+.vc-e2ee-btn-paused {
+    color: var(--status-warning, #f0b232);
+}
+
+.vc-e2ee-btn-inactive {
+    color: var(--interactive-normal);
+}
+
+.vc-e2ee-box {
+    margin-top: 4px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    border-left: 3px solid var(--status-positive, #23a55a);
+    background: var(--background-secondary, rgba(35, 165, 90, 0.08));
+    color: var(--text-normal);
+    font-size: 0.95rem;
+    line-height: 1.375rem;
+    max-width: 100%;
+    word-break: break-word;
+}
+
+.vc-e2ee-box.vc-e2ee-loading {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85rem;
+    color: var(--text-muted);
+    border-left-color: var(--interactive-normal);
+}
+
+.vc-e2ee-box.vc-e2ee-handshake {
+    border-left-color: var(--brand-500, #5865f2);
+    font-size: 0.85rem;
+}
+
+.vc-e2ee-box.vc-e2ee-warning {
+    border-left-color: var(--status-warning, #f0b232);
+    font-size: 0.85rem;
+}
+
+.vc-e2ee-box.vc-e2ee-error {
+    border-left-color: var(--status-danger, #da373c);
+    font-size: 0.85rem;
+}
+
+.vc-e2ee-header {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+}
+
+.vc-e2ee-box.vc-e2ee-decrypted .vc-e2ee-header {
+    color: var(--status-positive, #23a55a);
+}
+
+.vc-e2ee-plaintext {
+    white-space: pre-wrap;
+    color: var(--text-normal);
+    user-select: text;
+}
+
+.vc-e2ee-fingerprint {
+    font-family: var(--font-code);
+    font-size: 0.72rem;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: var(--background-tertiary);
+    color: var(--text-normal);
+}
+
+.vc-e2ee-copy-btn {
+    margin-left: auto;
+    background: transparent;
+    border: 1px solid var(--background-modifier-accent);
+    border-radius: 4px;
+    padding: 1px 6px;
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    cursor: pointer;
+}
+
+.vc-e2ee-copy-btn:hover {
+    color: var(--text-normal);
+    border-color: var(--interactive-hover);
+}
+
+.vc-e2ee-actions {
+    margin-top: 6px;
+    display: flex;
+    gap: 8px;
+}
+
+.vc-e2ee-tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+}
+
+.vc-e2ee-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.vc-e2ee-grow {
+    flex: 1;
+    min-width: 180px;
+}
+
+.vc-e2ee-card {
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: var(--background-secondary-alt, var(--background-secondary));
+    border: 1px solid var(--background-modifier-accent);
+}
+
+.vc-e2ee-card-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+}
+
+.vc-e2ee-code-block {
+    display: block;
+    font-family: var(--font-code);
+    font-size: 0.85rem;
+    letter-spacing: 0.04em;
+    color: var(--text-normal);
+    user-select: all;
+}
+
+.vc-e2ee-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.vc-e2ee-list-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: var(--background-secondary);
+}
+
+.vc-e2ee-muted {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+}
