@@ -6,7 +6,7 @@
 import { Button } from "@components/Button";
 import { sendMessage } from "@utils/discord";
 import { Message, MessageAttachment } from "@vencord/discord-types";
-import { ChannelStore, ContextMenuApi, Menu, openModal, useEffect, UserStore, useState } from "@webpack/common";
+import { ChannelStore, ContextMenuApi, Menu, openModal, ReactDOM, useEffect, UserStore, useState } from "@webpack/common";
 
 import { decryptAttachmentWithCache, DecryptedAttachmentView, formatBytes } from "../attachments";
 import {
@@ -119,6 +119,129 @@ function saveDecryptedFile(view: DecryptedAttachmentView) {
     a.remove();
 }
 
+function MediaLightboxModal({
+    view,
+    kind,
+    onClose
+}: {
+    view: DecryptedAttachmentView;
+    kind: "image" | "video";
+    onClose: () => void;
+}) {
+    const [zoomed, setZoomed] = useState(false);
+    const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; } | null>(null);
+
+    useEffect(() => {
+        if (!ctxMenu) return;
+        const closeMenu = () => setCtxMenu(null);
+        const onKey = (ev: KeyboardEvent) => {
+            if (ev.key === "Escape") setCtxMenu(null);
+        };
+        window.addEventListener("mousedown", closeMenu);
+        window.addEventListener("keydown", onKey);
+        return () => {
+            window.removeEventListener("mousedown", closeMenu);
+            window.removeEventListener("keydown", onKey);
+        };
+    }, [ctxMenu]);
+
+    const handleContextMenu = (e: React.MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const x = Math.min(e.clientX, window.innerWidth - 180);
+        const y = Math.min(e.clientY, window.innerHeight - 130);
+        setCtxMenu({ x: Math.max(8, x), y: Math.max(8, y) });
+    };
+
+    return (
+        <div
+            className={cl("lightbox-backdrop")}
+            onClick={() => {
+                if (ctxMenu) setCtxMenu(null);
+                else onClose();
+            }}
+            onContextMenu={e => {
+                e.preventDefault();
+                setCtxMenu(null);
+            }}
+        >
+            <div
+                className={cl("lightbox-content")}
+                onClick={e => {
+                    e.stopPropagation();
+                    if (ctxMenu) setCtxMenu(null);
+                }}
+            >
+                {kind === "image" ? (
+                    <img
+                        src={view.blobUrl}
+                        alt={view.name}
+                        className={cl("lightbox-img", zoomed ? "lightbox-img-zoomed" : undefined)}
+                        onClick={() => {
+                            if (ctxMenu) setCtxMenu(null);
+                            else setZoomed(z => !z);
+                        }}
+                        onContextMenu={handleContextMenu}
+                    />
+                ) : (
+                    <video
+                        src={view.blobUrl}
+                        controls
+                        autoPlay
+                        className={cl("lightbox-video")}
+                        onContextMenu={handleContextMenu}
+                    />
+                )}
+            </div>
+            {ctxMenu && ReactDOM.createPortal(
+                <div
+                    className={cl("ctx-menu")}
+                    style={{ left: ctxMenu.x, top: ctxMenu.y }}
+                    onMouseDown={e => e.stopPropagation()}
+                    onClick={e => e.stopPropagation()}
+                    onContextMenu={e => e.preventDefault()}
+                >
+                    {kind === "image" && (
+                        <button
+                            type="button"
+                            className={cl("ctx-item")}
+                            onClick={() => {
+                                setCtxMenu(null);
+                                void copyDecryptedImage(view);
+                            }}
+                        >
+                            Copy Image
+                        </button>
+                    )}
+                    <button
+                        type="button"
+                        className={cl("ctx-item")}
+                        onClick={() => {
+                            setCtxMenu(null);
+                            saveDecryptedFile(view);
+                        }}
+                    >
+                        {kind === "image" ? "Save Image" : "Save Video"}
+                    </button>
+                    {kind === "image" && (
+                        <button
+                            type="button"
+                            className={cl("ctx-item")}
+                            onClick={() => {
+                                setCtxMenu(null);
+                                setZoomed(z => !z);
+                            }}
+                        >
+                            {zoomed ? "Fit to Screen" : "Zoom"}
+                        </button>
+                    )}
+                </div>,
+                document.body
+            )}
+        </div>
+    );
+}
+
 function DecryptedAttachmentCard({
     attachment,
     channelId,
@@ -208,121 +331,9 @@ function DecryptedAttachmentCard({
     };
 
     const openMediaLightbox = (kind: "image" | "video") => {
-        function LightboxInner({ onClose }: { onClose: () => void; }) {
-            const [zoomed, setZoomed] = useState(false);
-            const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number; } | null>(null);
-
-            const handleContextMenu = (e: React.MouseEvent) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setCtxMenu({ x: e.clientX, y: e.clientY });
-            };
-
-            return (
-                <div
-                    className={cl("lightbox-backdrop")}
-                    onClick={() => {
-                        if (ctxMenu) setCtxMenu(null);
-                        else onClose();
-                    }}
-                    onContextMenu={e => {
-                        e.preventDefault();
-                        setCtxMenu(null);
-                    }}
-                >
-                    <div className={cl("lightbox-content")} onClick={e => {
-                        e.stopPropagation();
-                        if (ctxMenu) setCtxMenu(null);
-                    }}>
-                        {kind === "image" ? (
-                            <img
-                                src={view!.blobUrl}
-                                alt={view!.name}
-                                className={cl("lightbox-img", zoomed ? "lightbox-img-zoomed" : undefined)}
-                                onClick={() => {
-                                    if (ctxMenu) setCtxMenu(null);
-                                    else setZoomed(z => !z);
-                                }}
-                                onContextMenu={handleContextMenu}
-                            />
-                        ) : (
-                            <video
-                                src={view!.blobUrl}
-                                controls
-                                autoPlay
-                                className={cl("lightbox-video")}
-                                onContextMenu={handleContextMenu}
-                            />
-                        )}
-                        <div className={cl("lightbox-footer")}>
-                            <span>{view!.name} ({formatBytes(view!.size)})</span>
-                            <div className={cl("row")}>
-                                {kind === "image" && (
-                                    <>
-                                        <button type="button" className={cl("copy-btn")} onClick={() => void copyDecryptedImage(view!)}>
-                                            Copy Image
-                                        </button>
-                                        <button type="button" className={cl("copy-btn")} onClick={() => setZoomed(z => !z)}>
-                                            {zoomed ? "Fit to Screen" : "Zoom"}
-                                        </button>
-                                    </>
-                                )}
-                                <button type="button" className={cl("copy-btn")} onClick={() => saveDecryptedFile(view!)}>
-                                    Save
-                                </button>
-                                <button type="button" className={cl("copy-btn")} onClick={onClose}>
-                                    Close
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                    {ctxMenu && (
-                        <div
-                            className={cl("ctx-menu")}
-                            style={{ left: ctxMenu.x, top: ctxMenu.y }}
-                            onClick={e => e.stopPropagation()}
-                        >
-                            {kind === "image" && (
-                                <button
-                                    type="button"
-                                    className={cl("ctx-item")}
-                                    onClick={() => {
-                                        setCtxMenu(null);
-                                        void copyDecryptedImage(view!);
-                                    }}
-                                >
-                                    Copy Image
-                                </button>
-                            )}
-                            <button
-                                type="button"
-                                className={cl("ctx-item")}
-                                onClick={() => {
-                                    setCtxMenu(null);
-                                    saveDecryptedFile(view!);
-                                }}
-                            >
-                                {kind === "image" ? "Save Image" : "Save Video"}
-                            </button>
-                            {kind === "image" && (
-                                <button
-                                    type="button"
-                                    className={cl("ctx-item")}
-                                    onClick={() => {
-                                        setCtxMenu(null);
-                                        setZoomed(z => !z);
-                                    }}
-                                >
-                                    {zoomed ? "Fit to Screen" : "Zoom"}
-                                </button>
-                            )}
-                        </div>
-                    )}
-                </div>
-            );
-        }
-
-        openModal(modalProps => <LightboxInner onClose={modalProps.onClose} />);
+        openModal(modalProps => (
+            <MediaLightboxModal view={view} kind={kind} onClose={modalProps.onClose} />
+        ));
     };
 
     return (
