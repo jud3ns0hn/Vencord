@@ -3,8 +3,13 @@
  * Encrypted attachment upload (images, GIFs, videos, audio, files) and cached decryption.
  */
 
+import { PluginNative } from "@utils/types";
 import { MessageAttachment } from "@vencord/discord-types";
 import { ChannelStore, ComponentDispatch, DraftType, FluxDispatcher, RestAPI, UploadManager, UserStore } from "@webpack/common";
+
+const Native = !IS_WEB
+    ? (VencordNative?.pluginHelpers?.E2EEncryption as PluginNative<typeof import("./native")> | undefined)
+    : undefined;
 
 import {
     decryptFileAttachment,
@@ -28,6 +33,8 @@ export interface DecryptedAttachmentView {
 }
 
 const decryptedCache = new Map<string, DecryptedAttachmentView>();
+/** Short-lived cache keyed by opaque uploaded filename so the sender sees their own media immediately */
+const selfUploadCache = new Map<string, DecryptedAttachmentView>();
 
 export function clearDecryptedAttachmentCache() {
     for (const item of decryptedCache.values()) {
@@ -38,6 +45,14 @@ export function clearDecryptedAttachmentCache() {
         }
     }
     decryptedCache.clear();
+    for (const item of selfUploadCache.values()) {
+        try {
+            URL.revokeObjectURL(item.blobUrl);
+        } catch {
+            // ignore
+        }
+    }
+    selfUploadCache.clear();
 }
 
 export function formatBytes(bytes: number): string {
@@ -98,11 +113,23 @@ export async function encryptAndSendFiles(params: {
             fileBytes: rawBytes
         });
 
+        const opaqueName = makeOpaqueEncryptedFilename();
         encryptedFiles.push(new File(
             [encryptedBytes],
-            makeOpaqueEncryptedFilename(),
+            opaqueName,
             { type: "application/octet-stream" }
         ));
+
+        // Cache locally by opaque filename so the sender sees it immediately with zero CDN latency
+        const previewBlob = new Blob([rawBytes], { type: file.type || "application/octet-stream" });
+        selfUploadCache.set(opaqueName, {
+            name: file.name || "file",
+            mimeType: file.type || "application/octet-stream",
+            size: rawBytes.length,
+            blobUrl: URL.createObjectURL(previewBlob),
+            scope: dm ? "dm" : "channel",
+            keyIdHex: keyIdHex ?? "00000000"
+        });
     }
 
     // Encrypt optional caption text
@@ -183,12 +210,24 @@ export async function decryptAttachmentWithCache(params: {
     const cached = decryptedCache.get(params.attachment.id);
     if (cached) return cached;
 
+    if (params.attachment.filename && selfUploadCache.has(params.attachment.filename)) {
+        const localView = selfUploadCache.get(params.attachment.filename)!;
+        decryptedCache.set(params.attachment.id, localView);
+        return localView;
+    }
+
     const url = params.attachment.url || params.attachment.proxy_url;
     if (!url) throw new Error("Attachment URL missing");
 
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`Failed to fetch encrypted attachment (HTTP ${res.status})`);
-    const encryptedBytes = new Uint8Array(await res.arrayBuffer());
+    let encryptedBytes: Uint8Array;
+    if (Native?.fetchEncryptedAttachment) {
+        const nativeRes = await Native.fetchEncryptedAttachment(url);
+        encryptedBytes = nativeRes instanceof Uint8Array ? nativeRes : new Uint8Array(nativeRes);
+    } else {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`Failed to fetch encrypted attachment (HTTP ${res.status})`);
+        encryptedBytes = new Uint8Array(await res.arrayBuffer());
+    }
 
     const header = inspectEncryptedFileHeader(encryptedBytes);
     if (!header) {
