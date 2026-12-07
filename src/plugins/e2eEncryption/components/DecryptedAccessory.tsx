@@ -133,7 +133,9 @@ function MediaLightboxModal({
 
     useEffect(() => {
         if (!ctxMenu) return;
-        const closeMenu = () => setCtxMenu(null);
+        const closeMenu = (ev: MouseEvent) => {
+            if (ev.button === 0) setCtxMenu(null);
+        };
         const onKey = (ev: KeyboardEvent) => {
             if (ev.key === "Escape") setCtxMenu(null);
         };
@@ -171,6 +173,7 @@ function MediaLightboxModal({
                     e.stopPropagation();
                     if (ctxMenu) setCtxMenu(null);
                 }}
+                onContextMenu={handleContextMenu}
             >
                 {kind === "image" ? (
                     <img
