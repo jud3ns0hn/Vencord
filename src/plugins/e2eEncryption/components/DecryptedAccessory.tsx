@@ -5,15 +5,17 @@
 
 import { Button } from "@components/Button";
 import { sendMessage } from "@utils/discord";
-import { Message } from "@vencord/discord-types";
+import { Message, MessageAttachment } from "@vencord/discord-types";
 import { ChannelStore, useEffect, UserStore, useState } from "@webpack/common";
 
+import { decryptAttachmentWithCache, DecryptedAttachmentView, formatBytes } from "../attachments";
 import {
     ChannelKeyInvitePayload,
     computeIdentityFingerprint,
     decryptChannelKeyInvite,
     decryptChannelMessage,
     decryptDmMessage,
+    isEncryptedAttachmentName,
     parseWirePacket,
     WirePacket
 } from "../crypto";
@@ -53,9 +55,120 @@ type DecryptResult =
 
 export function DecryptedAccessory({ message }: { message: Message; }) {
     const packet = parseWirePacket(message.content);
-    if (!packet) return null;
+    const encryptedAttachments = (message.attachments ?? []).filter(att => isEncryptedAttachmentName(att.filename));
 
-    return <DecryptedAccessoryInner message={message} packet={packet} />;
+    if (!packet && encryptedAttachments.length === 0) return null;
+
+    return (
+        <div>
+            {packet && <DecryptedAccessoryInner message={message} packet={packet} />}
+            {encryptedAttachments.map(att => (
+                <DecryptedAttachmentCard
+                    key={att.id}
+                    attachment={att}
+                    channelId={message.channel_id}
+                    authorId={message.author?.id}
+                />
+            ))}
+        </div>
+    );
+}
+
+function DecryptedAttachmentCard({
+    attachment,
+    channelId,
+    authorId
+}: {
+    attachment: MessageAttachment;
+    channelId: string;
+    authorId?: string;
+}) {
+    const state = useE2eeState();
+    const [view, setView] = useState<DecryptedAttachmentView | null>(null);
+    const [error, setError] = useState<string | null>(null);
+
+    useEffect(() => {
+        let cancelled = false;
+        if (!authorId) {
+            setError("Missing author context.");
+            return;
+        }
+
+        setError(null);
+        void decryptAttachmentWithCache({ attachment, channelId, authorId })
+            .then(res => {
+                if (!cancelled) setView(res);
+            })
+            .catch(err => {
+                if (!cancelled) setError(err instanceof Error ? err.message : String(err));
+            });
+
+        return () => { cancelled = true; };
+    }, [attachment.id, channelId, authorId, state.peers, state.channels]);
+
+    if (error) {
+        return (
+            <div className={cl("box", "error")}>
+                <div className={cl("header")}>
+                    <LockIcon width={14} height={14} />
+                    <span>Encrypted file ({attachment.filename}): {error}</span>
+                </div>
+            </div>
+        );
+    }
+
+    if (!view) {
+        return (
+            <div className={cl("box", "loading")}>
+                <LockIcon width={14} height={14} />
+                <span>Decrypting encrypted attachment…</span>
+            </div>
+        );
+    }
+
+    const isImage = view.mimeType.startsWith("image/");
+    const isVideo = view.mimeType.startsWith("video/");
+    const isAudio = view.mimeType.startsWith("audio/");
+
+    return (
+        <div className={cl("box", "decrypted")}>
+            <div className={cl("header")}>
+                <LockIcon width={13} height={13} />
+                <span>
+                    Post-Quantum Encrypted {isImage ? "Image / GIF" : isVideo ? "Video" : isAudio ? "Audio" : "File"} • {view.name} ({formatBytes(view.size)})
+                </span>
+                <a
+                    href={view.blobUrl}
+                    download={view.name}
+                    className={cl("copy-btn")}
+                >
+                    Download
+                </a>
+            </div>
+            {isImage && (
+                <img
+                    src={view.blobUrl}
+                    alt={view.name}
+                    className={cl("media-img")}
+                    onClick={() => window.open(view.blobUrl, "_blank", "noopener,noreferrer")}
+                />
+            )}
+            {isVideo && (
+                <video
+                    src={view.blobUrl}
+                    controls
+                    className={cl("media-video")}
+                />
+            )}
+            {isAudio && (
+                <audio
+                    src={view.blobUrl}
+                    controls
+                    className={cl("media-audio")}
+                />
+            )}
+        </div>
+    );
 }
 
 function DecryptedAccessoryInner({ message, packet }: { message: Message; packet: WirePacket; }) {

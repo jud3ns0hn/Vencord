@@ -13,6 +13,7 @@ import { classes } from "@utils/misc";
 import { Channel, RenderModalProps } from "@vencord/discord-types";
 import { ChannelStore, Modal, openModal, TextInput, useEffect, UserStore, useState } from "@webpack/common";
 
+import { encryptAndSendFiles } from "../attachments";
 import {
     computeIdentityFingerprint,
     deriveChannelKeyFromPassphrase,
@@ -71,6 +72,28 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
     const channelActive = Boolean(channel && !dm && isChannelEncryptionActive(channel.id));
     const allChannels = Object.values(state.channels);
     const allPeers = Object.values(state.peers);
+
+    const handlePickAndSendEncryptedFiles = () => {
+        if (!channel) return;
+        const input = document.createElement("input");
+        input.type = "file";
+        input.multiple = true;
+        input.onchange = async () => {
+            const files = Array.from(input.files ?? []);
+            if (files.length === 0) return;
+            setBusy(true);
+            try {
+                showE2eeToast(`🔒 Encrypting & uploading ${files.length} file(s)…`);
+                await encryptAndSendFiles({ channelId: channel.id, files });
+                showE2eeToast("🛡️ Encrypted file(s) sent!", "success");
+            } catch (err) {
+                showE2eeToast(`Upload failed: ${String(err)}`, "critical");
+            } finally {
+                setBusy(false);
+            }
+        };
+        input.click();
+    };
 
     const handleSendHandshake = async () => {
         if (!channel) return;
@@ -210,6 +233,9 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
                             </div>
 
                             <div className={classes(cl("row"), Margins.bottom16)}>
+                                <Button size="small" variant="primary" disabled={busy || !dmActive} onClick={handlePickAndSendEncryptedFiles}>
+                                    📎 Send Encrypted Image / GIF / File
+                                </Button>
                                 <Button size="small" variant="secondary" disabled={busy} onClick={handleSendHandshake}>
                                     🔄 Rotate Key (New PQ Handshake)
                                 </Button>
@@ -301,6 +327,14 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
                             />
 
                             <div className={classes(cl("row"), Margins.top8, Margins.bottom16)}>
+                                <Button
+                                    size="small"
+                                    variant="positive"
+                                    disabled={busy || !channelActive}
+                                    onClick={handlePickAndSendEncryptedFiles}
+                                >
+                                    📎 Send Encrypted Image / GIF / File
+                                </Button>
                                 <Button
                                     size="small"
                                     variant="primary"

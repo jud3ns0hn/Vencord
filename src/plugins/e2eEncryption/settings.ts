@@ -12,6 +12,11 @@ export const settings = definePluginSettings({
         description: "Automatically encrypt DMs with peers who have a completed E2EE session",
         default: true
     },
+    encryptAttachments: {
+        type: OptionType.BOOLEAN,
+        description: "Automatically encrypt uploaded images, GIFs, videos & files (.e2ee.bin) when E2EE is active",
+        default: true
+    },
     autoRespondHandshake: {
         type: OptionType.BOOLEAN,
         description: "Automatically respond to incoming E2EE handshakes ([E2EE2:H:...])",

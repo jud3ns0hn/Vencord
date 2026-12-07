@@ -171,3 +171,28 @@
     font-size: 0.75rem;
     color: var(--text-muted);
 }
+
+.vc-e2ee-media-img {
+    display: block;
+    margin-top: 6px;
+    max-width: min(420px, 100%);
+    max-height: 360px;
+    border-radius: 6px;
+    object-fit: contain;
+    cursor: pointer;
+}
+
+.vc-e2ee-media-video {
+    display: block;
+    margin-top: 6px;
+    max-width: min(460px, 100%);
+    max-height: 360px;
+    border-radius: 6px;
+    background: #000;
+}
+
+.vc-e2ee-media-audio {
+    display: block;
+    margin-top: 6px;
+    width: min(360px, 100%);
+}

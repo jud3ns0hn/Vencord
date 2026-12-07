@@ -612,3 +612,169 @@ export function parseChannelInviteToken(token: string): { channelId: string; key
     }
     return { channelId: parts[1], keyB64: parts[2] };
 }
+
+/* -------------------------------------------------------------------------- */
+/* Binary File / Image / GIF / Video Post-Quantum Encryption (.e2ee.bin)      */
+/* -------------------------------------------------------------------------- */
+
+export const E2EE_FILE_EXT = ".e2ee.bin";
+const FILE_MAGIC = new Uint8Array([0x45, 0x32, 0x45, 0x45, 0x32, 0x46]); // "E2EE2F"
+const FILE_HEADER_LEN = 6 + 1 + 4 + 32 + 12; // magic(6) + scope(1) + keyId(4) + salt(32) + iv(12) = 55 bytes
+
+export interface DecryptedFilePayload {
+    name: string;
+    mimeType: string;
+    bytes: Uint8Array<ArrayBuffer>;
+}
+
+export interface EncryptedFileHeader {
+    scope: "dm" | "channel";
+    keyIdHex: string;
+}
+
+export function isEncryptedAttachmentName(filename: string | undefined): boolean {
+    return Boolean(filename && filename.toLowerCase().endsWith(E2EE_FILE_EXT));
+}
+
+export function makeOpaqueEncryptedFilename(): string {
+    const rand = new Uint8Array(6);
+    crypto.getRandomValues(rand);
+    return `e2ee_${bytesToHex(rand).toLowerCase()}${E2EE_FILE_EXT}`;
+}
+
+function hexTo4Bytes(hex8: string): Uint8Array<ArrayBuffer> {
+    const out = new Uint8Array(new ArrayBuffer(4));
+    for (let i = 0; i < 4; i++) {
+        out[i] = parseInt(hex8.slice(i * 2, i * 2 + 2), 16) || 0;
+    }
+    return out;
+}
+
+export function inspectEncryptedFileHeader(data: Uint8Array): EncryptedFileHeader | null {
+    if (data.length < FILE_HEADER_LEN + 16) return null;
+    for (let i = 0; i < FILE_MAGIC.length; i++) {
+        if (data[i] !== FILE_MAGIC[i]) return null;
+    }
+    const scopeByte = data[6];
+    if (scopeByte !== 1 && scopeByte !== 2) return null;
+    const keyIdHex = bytesToHex(data.subarray(7, 11));
+    return {
+        scope: scopeByte === 1 ? "dm" : "channel",
+        keyIdHex
+    };
+}
+
+/**
+ * Encrypt any binary file (image, GIF, video, audio, document) with a per-file
+ * HKDF-SHA512 derived AES-256-GCM key, hiding original filename, MIME type, and exact size.
+ */
+export async function encryptFileAttachment(params: {
+    rootKeyB64: string;
+    scope: "dm" | "channel";
+    keyIdHex?: string;
+    channelId: string;
+    authorId: string;
+    filename: string;
+    mimeType: string;
+    fileBytes: Uint8Array;
+}): Promise<Uint8Array<ArrayBuffer>> {
+    const msgSalt = new Uint8Array(new ArrayBuffer(32));
+    const iv = new Uint8Array(new ArrayBuffer(12));
+    crypto.getRandomValues(msgSalt);
+    crypto.getRandomValues(iv);
+
+    const metaBytes = textEncoder.encode(JSON.stringify({
+        n: params.filename || "file",
+        m: params.mimeType || "application/octet-stream",
+        s: params.fileBytes.length
+    }));
+
+    // Build inner plaintext: [uint32_be(metaLen) || metaBytes || fileBytes || randomPad(0..31)]
+    const rawLen = 4 + metaBytes.length + params.fileBytes.length;
+    const paddedLen = Math.ceil(rawLen / PADDING_BLOCK_SIZE) * PADDING_BLOCK_SIZE;
+    const inner = new Uint8Array(new ArrayBuffer(paddedLen));
+    const view = new DataView(inner.buffer);
+    view.setUint32(0, metaBytes.length, false);
+    inner.set(metaBytes, 4);
+    inner.set(params.fileBytes, 4 + metaBytes.length);
+    if (paddedLen > rawLen) {
+        const pad = new Uint8Array(paddedLen - rawLen);
+        crypto.getRandomValues(pad);
+        inner.set(pad, rawLen);
+    }
+
+    const contextInfo = `vencord-e2ee-v2-file:${params.scope}:${params.channelId}:${params.authorId}`;
+    const fileKey = await derivePerMessageAesKey(params.rootKeyB64, msgSalt, contextInfo);
+    const aad = textEncoder.encode(`v2:file:${params.scope}:${params.channelId}:${params.authorId}:${bytesToBase64Url(msgSalt)}`);
+
+    const cipherBuf = await crypto.subtle.encrypt(
+        { name: "AES-GCM", iv, additionalData: aad },
+        fileKey,
+        inner
+    );
+
+    const scopeArr = new Uint8Array([params.scope === "dm" ? 1 : 2]);
+    const keyIdArr = params.scope === "channel" && params.keyIdHex
+        ? hexTo4Bytes(params.keyIdHex)
+        : new Uint8Array(4);
+
+    return concatBytes(FILE_MAGIC, scopeArr, keyIdArr, msgSalt, iv, new Uint8Array(cipherBuf));
+}
+
+export async function decryptFileAttachment(params: {
+    rootKeyB64: string;
+    channelId: string;
+    authorId: string;
+    encryptedBytes: Uint8Array;
+}): Promise<DecryptedFilePayload> {
+    const header = inspectEncryptedFileHeader(params.encryptedBytes);
+    if (!header) {
+        throw new Error("Invalid encrypted file header");
+    }
+
+    const msgSalt = new Uint8Array(new ArrayBuffer(32));
+    msgSalt.set(params.encryptedBytes.subarray(11, 43));
+
+    const iv = new Uint8Array(new ArrayBuffer(12));
+    iv.set(params.encryptedBytes.subarray(43, 55));
+
+    const ctLen = params.encryptedBytes.length - 55;
+    const ciphertext = new Uint8Array(new ArrayBuffer(ctLen));
+    ciphertext.set(params.encryptedBytes.subarray(55));
+
+    const contextInfo = `vencord-e2ee-v2-file:${header.scope}:${params.channelId}:${params.authorId}`;
+    const fileKey = await derivePerMessageAesKey(params.rootKeyB64, msgSalt, contextInfo);
+    const aad = textEncoder.encode(`v2:file:${header.scope}:${params.channelId}:${params.authorId}:${bytesToBase64Url(msgSalt)}`);
+
+    const plainBuf = await crypto.subtle.decrypt(
+        { name: "AES-GCM", iv, additionalData: aad },
+        fileKey,
+        ciphertext
+    );
+
+    const inner = new Uint8Array(plainBuf);
+    if (inner.length < 4) throw new Error("Corrupted file payload");
+
+    const view = new DataView(inner.buffer, inner.byteOffset, inner.byteLength);
+    const metaLen = view.getUint32(0, false);
+    if (4 + metaLen > inner.length) throw new Error("Corrupted file metadata");
+
+    const meta = JSON.parse(textDecoder.decode(inner.subarray(4, 4 + metaLen))) as {
+        n: string;
+        m: string;
+        s: number;
+    };
+
+    const fileStart = 4 + metaLen;
+    const fileEnd = fileStart + meta.s;
+    if (fileEnd > inner.length) throw new Error("Corrupted file length");
+
+    const fileBytes = new Uint8Array(new ArrayBuffer(meta.s));
+    fileBytes.set(inner.subarray(fileStart, fileEnd));
+
+    return {
+        name: meta.n || "decrypted_file",
+        mimeType: meta.m || "application/octet-stream",
+        bytes: fileBytes
+    };
+}

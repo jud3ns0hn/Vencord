@@ -12,8 +12,9 @@ import { findGroupChildrenByChildId, NavContextMenuPatchCallback } from "@api/Co
 import { Logger } from "@utils/Logger";
 import definePlugin from "@utils/types";
 import { Channel, Message, User } from "@vencord/discord-types";
-import { ChannelStore, Menu, UserStore } from "@webpack/common";
+import { ChannelStore, DraftType, Menu, UploadAttachmentStore, UserStore } from "@webpack/common";
 
+import { clearDecryptedAttachmentCache, encryptAndSendFiles } from "./attachments";
 import { E2eeChatBarButton } from "./components/ChatBarLockButton";
 import { DecryptedAccessory } from "./components/DecryptedAccessory";
 import { openE2eeModal } from "./components/E2eeModal";
@@ -21,7 +22,8 @@ import { LockIcon } from "./components/Icons";
 import {
     encryptChannelMessage,
     encryptDmMessage,
-    isE2eeWireMessage
+    isE2eeWireMessage,
+    isEncryptedAttachmentName
 } from "./crypto";
 import {
     getDmPeerId,
@@ -225,7 +227,39 @@ export default definePlugin({
         logger.info("E2EEncryption (Hybrid Post-Quantum v2) started.");
     },
 
-    async onBeforeMessageSend(channelId, message) {
+    stop() {
+        clearDecryptedAttachmentCache();
+    },
+
+    async onBeforeMessageSend(channelId, message, options) {
+        const channel = ChannelStore.getChannel(channelId);
+        const active = isEncryptionActiveForChannel(channel);
+
+        // Automatically intercept & encrypt pending attachments (images, GIFs, videos, files)
+        if (active && settings.store.encryptAttachments) {
+            const pendingUploads = UploadAttachmentStore.getUploads(channelId, DraftType.ChannelMessage) ?? [];
+            const unencryptedFiles = pendingUploads
+                .map(u => u?.item?.file)
+                .filter((f): f is File => Boolean(f) && !isEncryptedAttachmentName(f.name));
+
+            if (unencryptedFiles.length > 0) {
+                showE2eeToast(`🔒 Encrypting & uploading ${unencryptedFiles.length} file(s)…`);
+                void encryptAndSendFiles({
+                    channelId,
+                    files: unencryptedFiles,
+                    plaintextMessage: message.content,
+                    messageReference: options?.messageReference,
+                    clearDraft: true
+                }).then(() => {
+                    showE2eeToast("🛡️ Encrypted file(s) sent!", "success");
+                }).catch(err => {
+                    logger.error("Failed to encrypt/upload attachments", err);
+                    showE2eeToast(`⚠️ Encrypted upload failed: ${String(err)}`, "critical");
+                });
+                return { cancel: true };
+            }
+        }
+
         if (!message.content) return;
         try {
             const encrypted = await encryptOutgoingText(channelId, message.content);
