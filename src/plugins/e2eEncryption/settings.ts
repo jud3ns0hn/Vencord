@@ -1,5 +1,5 @@
 /*
- * Vencord Userplugin: E2EEncryption
+ * Vencord Plugin: E2EEncryption
  * Plugin settings definition.
  */
 
@@ -9,27 +9,27 @@ import { OptionType } from "@utils/types";
 export const settings = definePluginSettings({
     autoEncryptKnownPeers: {
         type: OptionType.BOOLEAN,
-        description: "DMs mit Personen, die das Plugin haben (bekannter Public Key), automatisch verschlüsseln",
+        description: "Automatically encrypt DMs with peers who have a completed E2EE session",
         default: true
     },
     autoRespondHandshake: {
         type: OptionType.BOOLEAN,
-        description: "Auf eingehende E2EE-Handshakes ([E2EE:HELLO:...]) automatisch mit eigenem Public Key antworten",
+        description: "Automatically respond to incoming E2EE handshakes ([E2EE2:H:...])",
         default: true
     },
     autoAcceptKeyUpdates: {
         type: OptionType.BOOLEAN,
-        description: "Neue Public Keys von bereits bekannten Kontakten automatisch übernehmen (deaktivieren für strengeren MITM-Schutz)",
+        description: "Automatically accept new identity keys from known peers (disable for strict MITM protection)",
         default: false
     },
     showKeyFingerprintBadge: {
         type: OptionType.BOOLEAN,
-        description: "Sicherheits-Badge (🔒 E2EE) bei entschlüsselten Nachrichten anzeigen",
+        description: "Show encryption header badge on decrypted messages",
         default: true
     },
     showStatusToasts: {
         type: OptionType.BOOLEAN,
-        description: "Toast-Benachrichtigungen bei Handshakes und Statusänderungen anzeigen",
+        description: "Show toast notifications for handshakes and status changes",
         default: true
     }
 });

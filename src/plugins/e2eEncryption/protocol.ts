@@ -77,17 +77,17 @@ export async function shareChannelKeyWithPeerInDm(dmChannelId: string, targetCha
     const myId = UserStore.getCurrentUser()?.id;
 
     if (!dmChannel || !peerId || !myId) {
-        throw new Error("Bitte öffne eine 1:1 DM mit einem bekannten E2EE-Kontakt.");
+        throw new Error("Please open a 1:1 DM with a known E2EE contact.");
     }
 
     const peer = getPeer(peerId);
     if (!peer) {
-        throw new Error("Für diesen Kontakt existiert noch keine Hybrid-PQ-Sitzung. Starte zuerst einen Handshake.");
+        throw new Error("No Hybrid PQ session exists with this contact yet. Send a handshake first.");
     }
 
     const channelRecord = getChannelRecord(targetChannelId);
     if (!channelRecord) {
-        throw new Error("Für den ausgewählten Channel existiert kein Schlüssel.");
+        throw new Error("No key exists for the selected channel.");
     }
 
     const targetChannel = ChannelStore.getChannel(targetChannelId);
@@ -181,7 +181,7 @@ export async function processHandshakeMessage(
             if (res.status === "rejected_key_change") {
                 if (isLiveEvent) {
                     showE2eeToast(
-                        `⚠️ ${authorName || "Kontakt"} hat eine neue PQ-Identität gesendet! Bitte manuell prüfen.`,
+                        `⚠️ ${authorName || "Contact"} sent a new PQ identity! Please verify manually.`,
                         "critical"
                     );
                 }
@@ -211,7 +211,7 @@ export async function processHandshakeMessage(
 
             if (isLiveEvent || forceAcceptKeyChange) {
                 showE2eeToast(
-                    `🛡️ Post-Quantum E2EE mit ${authorName || "Kontakt"} aktiv (${safetyNumber.slice(0, 9)}…)`,
+                    `🛡️ Post-Quantum E2EE active with ${authorName || "Contact"} (${safetyNumber.slice(0, 9)}…)`,
                     "success"
                 );
             }
@@ -241,7 +241,7 @@ export async function processHandshakeMessage(
         if (res.status === "rejected_key_change") {
             if (isLiveEvent) {
                 showE2eeToast(
-                    `⚠️ ${authorName || "Kontakt"} hat eine neue PQ-Identität im ACK gesendet! Bitte manuell prüfen.`,
+                    `⚠️ ${authorName || "Contact"} sent a new PQ identity in ACK! Please verify manually.`,
                     "critical"
                 );
             }
@@ -262,7 +262,7 @@ export async function processHandshakeMessage(
 
         if (isLiveEvent && (res.status === "added" || res.status === "updated")) {
             showE2eeToast(
-                `🛡️ Post-Quantum E2EE mit ${authorName || "Kontakt"} bestätigt (${safetyNumber.slice(0, 9)}…)`,
+                `🛡️ Post-Quantum E2EE confirmed with ${authorName || "Contact"} (${safetyNumber.slice(0, 9)}…)`,
                 "success"
             );
         }

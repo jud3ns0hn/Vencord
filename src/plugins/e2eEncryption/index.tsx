@@ -1,5 +1,5 @@
 /*
- * Vencord Userplugin: E2EEncryption (v2 — Hybrid Post-Quantum)
+ * Vencord Plugin: E2EEncryption (v2 — Hybrid Post-Quantum)
  * End-to-End Encrypted messaging with Hybrid Post-Quantum security:
  * - 1:1 DMs: ECDH P-384 + ML-KEM-768 (NIST FIPS 203) -> HKDF-SHA512 -> Per-Message AES-256-GCM
  * - Selected Discord Channels: 256-bit random key or PBKDF2-SHA512 (600,000 iterations) -> Per-Message AES-256-GCM
@@ -81,20 +81,20 @@ const channelContextPatch: NavContextMenuPatchCallback = (children, { channel }:
         <Menu.MenuSeparator key="vc-e2ee-sep" />,
         <Menu.MenuItem
             id="vc-e2ee-channel-config"
-            label={active ? "Post-Quantum E2EE (Aktiv)" : "Post-Quantum E2EE konfigurieren"}
+            label={active ? "Post-Quantum E2EE (Active)" : "Configure Post-Quantum E2EE"}
             icon={LockIcon}
             action={() => openE2eeModal(channel)}
         />,
         hasChannelKey ? (
             <Menu.MenuItem
                 id="vc-e2ee-channel-toggle"
-                label={active ? "E2EE für Channel pausieren" : "E2EE für Channel aktivieren"}
+                label={active ? "Pause Channel E2EE" : "Enable Channel E2EE"}
                 action={async () => {
                     await setChannelEnabled(channel.id, !active);
                     showE2eeToast(
                         !active
-                            ? `🛡️ E2EE für #${channel.name || "Channel"} aktiviert`
-                            : `🔓 E2EE für #${channel.name || "Channel"} pausiert`
+                            ? `🛡️ E2EE enabled for #${channel.name || "channel"}`
+                            : `🔓 E2EE paused for #${channel.name || "channel"}`
                     );
                 }}
             />
@@ -115,19 +115,19 @@ const userContextPatch: NavContextMenuPatchCallback = (children, { user }: { use
         <Menu.MenuSeparator key="vc-e2ee-user-sep" />,
         <Menu.MenuItem
             id="vc-e2ee-user-action"
-            label={peer ? "Post-Quantum E2EE Status anzeigen" : "Post-Quantum E2EE Handshake starten"}
+            label={peer ? "View Post-Quantum E2EE Status" : "Start Post-Quantum E2EE Handshake"}
             icon={LockIcon}
             action={async () => {
                 if (dmChannel) {
                     if (!peer) {
                         await sendHandshake(dmChannel.id);
-                        showE2eeToast(`🛡️ Hybrid-PQ Handshake an ${user.globalName || user.username} gesendet!`, "success");
+                        showE2eeToast(`🛡️ Hybrid PQ handshake sent to ${user.globalName || user.username}!`, "success");
                     } else {
                         openE2eeModal(dmChannel);
                     }
                 } else {
                     openE2eeModal(undefined);
-                    showE2eeToast("Öffne zuerst eine DM mit diesem Nutzer, um den Handshake zu senden.");
+                    showE2eeToast("Open a DM with this user first to send a handshake.");
                 }
             }}
         />
@@ -136,8 +136,8 @@ const userContextPatch: NavContextMenuPatchCallback = (children, { user }: { use
 
 export default definePlugin({
     name: "E2EEncryption",
-    description: "Post-Quantum Ende-zu-Ende-Verschlüsselung (Hybrid ECDH P-384 + ML-KEM-768 • HKDF-SHA512 • AES-256-GCM) für 1:1 DMs und ausgewählte Discord-Channels.",
-    authors: [{ name: "Custom Userplugin", id: 0n }],
+    description: "Post-Quantum End-to-End Encryption (Hybrid ECDH P-384 + ML-KEM-768 • HKDF-SHA512 • AES-256-GCM) for 1:1 DMs and selected Discord channels.",
+    authors: [{ name: "Custom Plugin", id: 0n }],
     settings,
 
     contextMenus: {
@@ -165,12 +165,12 @@ export default definePlugin({
     commands: [
         {
             name: "e2ee-handshake",
-            description: "Sendet einen Hybrid-PQ Handshake (ECDH P-384 + ML-KEM-768) in der aktuellen 1:1 DM.",
+            description: "Send a Hybrid PQ handshake (ECDH P-384 + ML-KEM-768) in the current 1:1 DM.",
             inputType: ApplicationCommandInputType.BUILT_IN,
             execute: async (_args, ctx) => {
                 if (!isDmChannel(ctx.channel)) {
                     sendBotMessage(ctx.channel.id, {
-                        content: "⚠️ `/e2ee-handshake` funktioniert nur in 1:1 DMs. Für Server-Channels klicke auf das Schloss-Icon in der Chatleiste."
+                        content: "⚠️ `/e2ee-handshake` only works in 1:1 DMs. For server channels, click the lock icon or run `/e2ee-config`."
                     });
                     return;
                 }
@@ -179,7 +179,7 @@ export default definePlugin({
         },
         {
             name: "e2ee-toggle",
-            description: "Aktiviert oder pausiert E2EE für die aktuelle DM bzw. den aktuellen Channel.",
+            description: "Enable or pause E2EE for the current DM or channel.",
             inputType: ApplicationCommandInputType.BUILT_IN,
             execute: async (_args, ctx) => {
                 const channel = ctx.channel;
@@ -187,14 +187,14 @@ export default definePlugin({
                     const peerId = getDmPeerId(channel);
                     if (!peerId || !getPeer(peerId)) {
                         sendBotMessage(channel.id, {
-                            content: "⚠️ Für diese DM existiert noch keine Hybrid-PQ-Sitzung. Nutze `/e2ee-handshake` oder das Schloss-Icon."
+                            content: "⚠️ No Hybrid PQ session exists for this DM yet. Use `/e2ee-handshake` or the lock icon."
                         });
                         return;
                     }
                     const next = !isDmEncryptionActive(peerId, settings.store.autoEncryptKnownPeers);
                     await setPeerEncryptionOverride(peerId, next);
                     sendBotMessage(channel.id, {
-                        content: next ? "🛡️ Post-Quantum E2EE für diese DM aktiviert." : "🔓 E2EE für diese DM pausiert."
+                        content: next ? "🛡️ Post-Quantum E2EE enabled for this DM." : "🔓 E2EE paused for this DM."
                     });
                     return;
                 }
@@ -206,13 +206,13 @@ export default definePlugin({
                 const next = !isChannelEncryptionActive(channel.id);
                 await setChannelEnabled(channel.id, next);
                 sendBotMessage(channel.id, {
-                    content: next ? "🛡️ Post-Quantum E2EE für diesen Channel aktiviert." : "🔓 E2EE für diesen Channel pausiert."
+                    content: next ? "🛡️ Post-Quantum E2EE enabled for this channel." : "🔓 E2EE paused for this channel."
                 });
             }
         },
         {
             name: "e2ee-config",
-            description: "Öffnet die Post-Quantum E2EE-Einstellungen für den aktuellen Chat.",
+            description: "Open Post-Quantum E2EE settings for the current chat.",
             inputType: ApplicationCommandInputType.BUILT_IN,
             execute: (_args, ctx) => {
                 openE2eeModal(ctx.channel);
@@ -233,7 +233,7 @@ export default definePlugin({
 
             if (encrypted.length > DISCORD_MAX_MESSAGE_LENGTH) {
                 showE2eeToast(
-                    "⚠️ Verschlüsselte Nachricht überschreitet Discords 2000-Zeichen-Limit! Bitte kürzen.",
+                    "⚠️ Encrypted message exceeds Discord's 2000-character limit! Please shorten it.",
                     "critical"
                 );
                 return { cancel: true };
@@ -242,7 +242,7 @@ export default definePlugin({
             message.content = encrypted;
         } catch (err) {
             logger.error("Failed to encrypt outgoing message", err);
-            showE2eeToast("⚠️ Verschlüsselung fehlgeschlagen — Nachricht wurde NICHT gesendet.", "critical");
+            showE2eeToast("⚠️ Encryption failed — message was NOT sent.", "critical");
             return { cancel: true };
         }
     },
@@ -255,7 +255,7 @@ export default definePlugin({
 
             if (encrypted.length > DISCORD_MAX_MESSAGE_LENGTH) {
                 showE2eeToast(
-                    "⚠️ Verschlüsselte Bearbeitung überschreitet Discords 2000-Zeichen-Limit!",
+                    "⚠️ Encrypted edit exceeds Discord's 2000-character limit!",
                     "critical"
                 );
                 return { cancel: true };
@@ -264,7 +264,7 @@ export default definePlugin({
             message.content = encrypted;
         } catch (err) {
             logger.error("Failed to encrypt edited message", err);
-            showE2eeToast("⚠️ Verschlüsselung der Bearbeitung fehlgeschlagen.", "critical");
+            showE2eeToast("⚠️ Failed to encrypt edited message.", "critical");
             return { cancel: true };
         }
     }

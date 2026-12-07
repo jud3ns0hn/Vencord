@@ -1,5 +1,5 @@
 /*
- * Vencord Userplugin: E2EEncryption (v2 — Hybrid Post-Quantum)
+ * Vencord Plugin: E2EEncryption (v2 — Hybrid Post-Quantum)
  * Message accessory component that decrypts DM2, CH2, CHKEY2, HELLO, and ACK packets.
  */
 
@@ -74,7 +74,7 @@ function DecryptedAccessoryInner({ message, packet }: { message: Message; packet
             const authorId = message.author?.id;
 
             if (!myId || !authorId) {
-                if (!cancelled) setResult({ status: "error", reason: "Benutzerkontext nicht verfügbar." });
+                if (!cancelled) setResult({ status: "error", reason: "User context unavailable." });
                 return;
             }
 
@@ -114,7 +114,7 @@ function DecryptedAccessoryInner({ message, packet }: { message: Message; packet
                 if (packet.type === "DM2") {
                     if (!isDmChannel(channel)) {
                         if (!cancelled) {
-                            setResult({ status: "error", reason: "DM-Verschlüsselungspaket außerhalb einer 1:1 DM." });
+                            setResult({ status: "error", reason: "DM encryption packet received outside of a 1:1 DM." });
                         }
                         return;
                     }
@@ -125,7 +125,7 @@ function DecryptedAccessoryInner({ message, packet }: { message: Message; packet
                             setResult({
                                 status: "missing_key",
                                 scope: "dm",
-                                reason: "Keine Hybrid-PQ-Sitzung für diesen Kontakt gespeichert. Starte einen Handshake über das Schloss-Icon."
+                                reason: "No Hybrid PQ session stored for this contact. Send a handshake via the lock icon or /e2ee-handshake."
                             });
                         }
                         return;
@@ -146,7 +146,7 @@ function DecryptedAccessoryInner({ message, packet }: { message: Message; packet
                     if (!cancelled) {
                         setResult({
                             status: "error",
-                            reason: "Entschlüsselung fehlgeschlagen (falscher Sitzungsschlüssel oder veränderte Nachricht)."
+                            reason: "Decryption failed (wrong session key or tampered message)."
                         });
                     }
                     return;
@@ -161,8 +161,8 @@ function DecryptedAccessoryInner({ message, packet }: { message: Message; packet
                                 status: "missing_key",
                                 scope: "channel",
                                 reason: existing
-                                    ? `Anderer Channel-Schlüssel (Nachricht: ${packet.keyId}, lokal: ${existing.keyId}).`
-                                    : "Kein E2EE-Schlüssel für diesen Channel konfiguriert."
+                                    ? `Different channel key (message: ${packet.keyId}, local: ${existing.keyId}).`
+                                    : "No E2EE key configured for this channel."
                             });
                         }
                         return;
@@ -177,7 +177,7 @@ function DecryptedAccessoryInner({ message, packet }: { message: Message; packet
 
                 if (packet.type === "CHKEY2") {
                     if (!isDmChannel(channel)) {
-                        if (!cancelled) setResult({ status: "error", reason: "Channel-Einladung nur in 1:1 DMs gültig." });
+                        if (!cancelled) setResult({ status: "error", reason: "Channel invite is only valid in 1:1 DMs." });
                         return;
                     }
                     const peerId = getDmPeerId(channel);
@@ -187,7 +187,7 @@ function DecryptedAccessoryInner({ message, packet }: { message: Message; packet
                             setResult({
                                 status: "missing_key",
                                 scope: "dm",
-                                reason: "Hybrid-PQ-Sitzung fehlt, um die Channel-Einladung zu entschlüsseln."
+                                reason: "Hybrid PQ session missing — cannot decrypt channel invite."
                             });
                         }
                         return;
@@ -206,14 +206,14 @@ function DecryptedAccessoryInner({ message, packet }: { message: Message; packet
                     }
 
                     if (!cancelled) {
-                        setResult({ status: "error", reason: "Channel-Einladung konnte nicht entschlüsselt werden." });
+                        setResult({ status: "error", reason: "Failed to decrypt channel key invite." });
                     }
                 }
             } catch {
                 if (!cancelled) {
                     setResult({
                         status: "error",
-                        reason: "Entschlüsselung fehlgeschlagen (falscher Schlüssel oder manipulierte Nachricht)."
+                        reason: "Decryption failed (wrong key or tampered message)."
                     });
                 }
             }
@@ -229,7 +229,7 @@ function DecryptedAccessoryInner({ message, packet }: { message: Message; packet
         return (
             <div className={cl("box", "loading")}>
                 <LockIcon width={14} height={14} />
-                <span>Entschlüssele (Hybrid PQ)…</span>
+                <span>Decrypting (Hybrid PQ)…</span>
             </div>
         );
     }
@@ -241,10 +241,10 @@ function DecryptedAccessoryInner({ message, packet }: { message: Message; packet
                     <KeyIcon width={14} height={14} />
                     <span>
                         {result.isSelf
-                            ? `Hybrid-PQ Handshake gesendet (${result.kind} • ECDH P-384 + ML-KEM-768)`
+                            ? `Hybrid PQ handshake sent (${result.kind} • ECDH P-384 + ML-KEM-768)`
                             : result.keyChanged
-                                ? "⚠️ Kontakt hat eine neue Hybrid-PQ Identität gesendet!"
-                                : `Hybrid-PQ Handshake (${result.kind} • ECDH P-384 + ML-KEM-768)`}
+                                ? "⚠️ Contact sent a new Hybrid PQ identity!"
+                                : `Hybrid PQ handshake received (${result.kind} • ECDH P-384 + ML-KEM-768)`}
                     </span>
                     <code className={cl("fingerprint")}>{result.fingerprint}</code>
                 </div>
@@ -266,10 +266,10 @@ function DecryptedAccessoryInner({ message, packet }: { message: Message; packet
                                 if (p.ackPacket) {
                                     await sendMessage(message.channel_id, { content: p.ackPacket });
                                 }
-                                showE2eeToast("Neue Hybrid-PQ Identität übernommen!", "success");
+                                showE2eeToast("New Hybrid PQ identity accepted!", "success");
                             }}
                         >
-                            Neue Identität akzeptieren
+                            Accept New Identity
                         </Button>
                     </div>
                 )}
@@ -287,8 +287,8 @@ function DecryptedAccessoryInner({ message, packet }: { message: Message; packet
                     <KeyIcon width={14} height={14} />
                     <span>
                         {result.isSelf
-                            ? `Post-Quantum Channel-Schlüssel für ${chanLabel} geteilt`
-                            : `Post-Quantum Channel-Schlüssel für ${chanLabel} erhalten`}
+                            ? `Shared Post-Quantum channel key for ${chanLabel}`
+                            : `Received Post-Quantum channel key for ${chanLabel}`}
                     </span>
                 </div>
                 {!result.isSelf && (
@@ -303,10 +303,10 @@ function DecryptedAccessoryInner({ message, packet }: { message: Message; packet
                                     enabled: true
                                 });
                                 setImportedChannel(true);
-                                showE2eeToast(`🛡️ Channel-Schlüssel für ${chanLabel} übernommen!`, "success");
+                                showE2eeToast(`🛡️ Channel key imported for ${chanLabel}!`, "success");
                             }}
                         >
-                            {importedChannel ? "Übernommen ✓" : "Channel-Schlüssel übernehmen"}
+                            {importedChannel ? "Imported ✓" : "Import Channel Key"}
                         </Button>
                     </div>
                 )}
@@ -324,7 +324,7 @@ function DecryptedAccessoryInner({ message, packet }: { message: Message; packet
                 {channel && (
                     <div className={cl("actions")}>
                         <Button size="xs" variant="secondary" onClick={() => openE2eeModal(channel)}>
-                            E2EE konfigurieren
+                            Configure E2EE
                         </Button>
                     </div>
                 )}
@@ -351,7 +351,7 @@ function DecryptedAccessoryInner({ message, packet }: { message: Message; packet
                             setTimeout(() => setCopied(false), 1500);
                         }}
                     >
-                        {copied ? "Kopiert ✓" : "Kopieren"}
+                        {copied ? "Copied ✓" : "Copy"}
                     </button>
                 </div>
             )}

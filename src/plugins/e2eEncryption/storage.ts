@@ -293,7 +293,7 @@ export async function importBackupJson(json: string): Promise<{ peers: number; c
         || !parsed.identity?.mlkemPublicKeyB64
         || !parsed.identity?.mlkemSecretKeyB64
     ) {
-        throw new Error("Ungültiges E2EE-v2-Backup-Format");
+        throw new Error("Invalid E2EE v2 backup format");
     }
 
     state = {

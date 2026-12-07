@@ -1,5 +1,5 @@
 /*
- * Vencord Userplugin: E2EEncryption (v2 — Hybrid Post-Quantum)
+ * Vencord Plugin: E2EEncryption (v2 — Hybrid Post-Quantum)
  * Interactive modal for Hybrid PQ DM handshake, channel encryption/rotation, peer/channel management, and backup.
  */
 
@@ -76,9 +76,9 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
         setBusy(true);
         try {
             await sendHandshake(channel.id);
-            showE2eeToast("🛡️ Hybrid-PQ Handshake (ECDH P-384 + ML-KEM-768) gesendet!", "success");
+            showE2eeToast("🛡️ Hybrid PQ handshake (ECDH P-384 + ML-KEM-768) sent!", "success");
         } catch (err) {
-            showE2eeToast(`Fehler beim Senden: ${String(err)}`, "critical");
+            showE2eeToast(`Failed to send handshake: ${String(err)}`, "critical");
         } finally {
             setBusy(false);
         }
@@ -94,9 +94,9 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
                 enabled: true
             });
             setPassphrase("");
-            showE2eeToast(`🛡️ Channel-Schlüssel gesetzt (PBKDF2-SHA512 • Key-ID: ${rec.keyId})`, "success");
+            showE2eeToast(`🛡️ Channel key set (PBKDF2-SHA512 • Key ID: ${rec.keyId})`, "success");
         } catch (err) {
-            showE2eeToast(`Fehler: ${String(err)}`, "critical");
+            showE2eeToast(`Error: ${String(err)}`, "critical");
         } finally {
             setBusy(false);
         }
@@ -115,12 +115,12 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
             await navigator.clipboard?.writeText(token);
             showE2eeToast(
                 isRotation
-                    ? `🔄 Channel-Schlüssel rotiert (${rec.keyId}) & neues Token kopiert! Alte Nachrichten bleiben lesbar.`
-                    : `🛡️ 256-Bit Channel-Schlüssel erstellt (${rec.keyId}) & Token kopiert!`,
+                    ? `🔄 Channel key rotated (${rec.keyId}) & new token copied! Old messages remain readable.`
+                    : `🛡️ 256-bit channel key generated (${rec.keyId}) & token copied!`,
                 "success"
             );
         } catch (err) {
-            showE2eeToast(`Fehler: ${String(err)}`, "critical");
+            showE2eeToast(`Error: ${String(err)}`, "critical");
         } finally {
             setBusy(false);
         }
@@ -129,7 +129,7 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
     const handleImportInviteToken = async () => {
         const parsed = parseChannelInviteToken(inviteTokenInput);
         if (!parsed) {
-            showE2eeToast("Ungültiges Token-Format (erwartet: e2ee2-chan:<channelId>:<key>)", "critical");
+            showE2eeToast("Invalid token format (expected: e2ee2-chan:<channelId>:<key>)", "critical");
             return;
         }
         const targetChan = ChannelStore.getChannel(parsed.channelId);
@@ -138,19 +138,19 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
             enabled: true
         });
         setInviteTokenInput("");
-        showE2eeToast(`🛡️ Schlüssel für #${targetChan?.name || parsed.channelId} importiert (${rec.keyId})`, "success");
+        showE2eeToast(`🛡️ Key imported for #${targetChan?.name || parsed.channelId} (${rec.keyId})`, "success");
     };
 
     return (
         <Modal
             {...rootProps}
-            title="🛡️ Post-Quantum Ende-zu-Ende-Verschlüsselung (E2EE v2)"
+            title="🛡️ Post-Quantum End-to-End Encryption (E2EE v2)"
             size="md"
         >
             <div className={cl("card", Margins.bottom16)}>
-                <div className={cl("card-label")}>Aktive Krypto-Suite</div>
+                <div className={cl("card-label")}>Active Crypto Suite</div>
                 <div className={cl("muted")}>{PROTOCOL_SUITE_LABEL}</div>
-                <div className={cl("muted")}>Per-Message HKDF-SHA512 • 32-Byte Längen-Padding • AAD-Bindung</div>
+                <div className={cl("muted")}>Per-Message HKDF-SHA512 • 32-Byte Bucket Padding • AAD Binding</div>
             </div>
 
             <div className={cl("tabs")}>
@@ -160,7 +160,7 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
                         variant={tab === "current" ? "primary" : "secondary"}
                         onClick={() => setTab("current")}
                     >
-                        Aktueller Chat
+                        Current Chat
                     </Button>
                 )}
                 <Button
@@ -168,14 +168,14 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
                     variant={tab === "manage" ? "primary" : "secondary"}
                     onClick={() => setTab("manage")}
                 >
-                    Kontakte & Channels ({allPeers.length + allChannels.length})
+                    Contacts & Channels ({allPeers.length + allChannels.length})
                 </Button>
                 <Button
                     size="small"
                     variant={tab === "identity" ? "primary" : "secondary"}
                     onClick={() => setTab("identity")}
                 >
-                    Identität & Backup
+                    Identity & Backup
                 </Button>
             </div>
 
@@ -184,18 +184,18 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
             {tab === "current" && channel && dm && (
                 <div>
                     <Heading className={Margins.bottom8}>
-                        1:1 DM mit {peerUser?.globalName || peerUser?.username || peer?.username || peerId}
+                        1:1 DM with {peerUser?.globalName || peerUser?.username || peer?.username || peerId}
                     </Heading>
 
                     {peer ? (
                         <>
                             <Paragraph className={Margins.bottom16}>
-                                Status: <strong>{dmActive ? "🛡️ Aktiv (Hybrid PQ: ECDH P-384 + ML-KEM-768)" : "🔓 Pausiert"}</strong>
+                                Status: <strong>{dmActive ? "🛡️ Active (Hybrid PQ: ECDH P-384 + ML-KEM-768)" : "🔓 Paused"}</strong>
                             </Paragraph>
 
                             <FormSwitch
-                                title="Nachrichten in dieser DM verschlüsseln"
-                                description="Jede Nachricht erhält einen eigenen HKDF-SHA512-Schlüssel + 32-Byte Padding."
+                                title="Encrypt messages in this DM"
+                                description="Every message derives a unique HKDF-SHA512 AES-256-GCM key with 32-byte length padding."
                                 value={dmActive}
                                 onChange={v => {
                                     if (peerId) void setPeerEncryptionOverride(peerId, v);
@@ -204,13 +204,13 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
                             />
 
                             <div className={cl("card", Margins.top8, Margins.bottom16)}>
-                                <div className={cl("card-label")}>Gemeinsame Sicherheitsnummer (zum Abgleichen gegen MITM)</div>
+                                <div className={cl("card-label")}>Shared Safety Number (compare out-of-band to verify no MITM)</div>
                                 <code className={cl("code-block")}>{peer.safetyNumber}</code>
                             </div>
 
                             <div className={cl("row", Margins.bottom16)}>
                                 <Button size="small" variant="secondary" disabled={busy} onClick={handleSendHandshake}>
-                                    🔄 Schlüssel rotieren (neuer PQ-Handshake)
+                                    🔄 Rotate Key (New PQ Handshake)
                                 </Button>
                                 <Button
                                     size="small"
@@ -218,11 +218,11 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
                                     onClick={async () => {
                                         if (peerId) {
                                             await removePeer(peerId);
-                                            showE2eeToast("Sitzung & Schlüssel entfernt.");
+                                            showE2eeToast("Session & key removed.");
                                         }
                                     }}
                                 >
-                                    Entfernen
+                                    Remove
                                 </Button>
                             </div>
 
@@ -230,10 +230,10 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
                                 <>
                                     <Divider className={Margins.bottom16} />
                                     <Heading className={Margins.bottom8}>
-                                        Channel-Schlüssel Post-Quantum-sicher teilen
+                                        Share Channel Key over this PQ DM
                                     </Heading>
                                     <Paragraph className={Margins.bottom8}>
-                                        Sendet den ausgewählten Channel-Schlüssel verschlüsselt über eure Hybrid-PQ 1:1 DM.
+                                        Sends the selected channel key encrypted with your Hybrid PQ 1:1 DM session.
                                     </Paragraph>
                                     <div className={cl("list")}>
                                         {allChannels.map(ch => {
@@ -243,7 +243,7 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
                                                 <div key={ch.channelId} className={cl("list-item")}>
                                                     <div>
                                                         <strong>{label}</strong>
-                                                        <div className={cl("muted")}>Key-ID: {ch.keyId}</div>
+                                                        <div className={cl("muted")}>Key ID: {ch.keyId}</div>
                                                     </div>
                                                     <Button
                                                         size="xs"
@@ -253,7 +253,7 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
                                                             setBusy(true);
                                                             try {
                                                                 await shareChannelKeyWithPeerInDm(channel.id, ch.channelId);
-                                                                showE2eeToast(`Channel-Schlüssel für ${label} PQ-sicher geteilt!`, "success");
+                                                                showE2eeToast(`Channel key for ${label} shared securely!`, "success");
                                                             } catch (err) {
                                                                 showE2eeToast(String(err), "critical");
                                                             } finally {
@@ -261,7 +261,7 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
                                                             }
                                                         }}
                                                     >
-                                                        Senden
+                                                        Send
                                                     </Button>
                                                 </div>
                                             );
@@ -273,10 +273,10 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
                     ) : (
                         <div>
                             <Paragraph className={Margins.bottom16}>
-                                Für diesen Kontakt existiert noch keine Hybrid-PQ-Sitzung. Sende einen Handshake (ECDH P-384 + ML-KEM-768) — hat die andere Person das Plugin aktiviert, antwortet ihr Client automatisch!
+                                No Hybrid PQ session exists with this contact yet. Send a handshake (ECDH P-384 + ML-KEM-768) — if they have the plugin enabled, their client will automatically respond!
                             </Paragraph>
                             <Button variant="primary" disabled={busy} onClick={handleSendHandshake}>
-                                🛡️ Post-Quantum Handshake senden
+                                🛡️ Send Post-Quantum Handshake
                             </Button>
                         </div>
                     )}
@@ -292,8 +292,8 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
                     {channelRecord ? (
                         <>
                             <FormSwitch
-                                title="Verschlüsselung in diesem Channel aktiv"
-                                description={`256-Bit PQ-sicher • Aktive Key-ID: ${channelRecord.keyId}`}
+                                title="Encryption active in this channel"
+                                description={`256-bit PQ-safe • Active Key ID: ${channelRecord.keyId}`}
                                 value={channelActive}
                                 onChange={v => void setChannelEnabled(channel.id, v)}
                                 hideBorder
@@ -306,10 +306,10 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
                                     onClick={() => {
                                         const token = formatChannelInviteToken(channel.id, channelRecord.keyB64);
                                         navigator.clipboard?.writeText(token);
-                                        showE2eeToast("Channel-Einladungs-Token kopiert!", "success");
+                                        showE2eeToast("Channel invite token copied!", "success");
                                     }}
                                 >
-                                    Einladungs-Token kopieren
+                                    Copy Invite Token
                                 </Button>
                                 <Button
                                     size="small"
@@ -317,30 +317,30 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
                                     disabled={busy}
                                     onClick={() => void handleGenerateRandomChannelKey(true)}
                                 >
-                                    🔄 Schlüssel rotieren
+                                    🔄 Rotate Key
                                 </Button>
                                 <Button
                                     size="small"
                                     variant="dangerSecondary"
                                     onClick={async () => {
                                         await removeChannelKey(channel.id);
-                                        showE2eeToast("Channel-Schlüssel gelöscht.");
+                                        showE2eeToast("Channel key deleted.");
                                     }}
                                 >
-                                    Löschen
+                                    Delete
                                 </Button>
                             </div>
                             <Divider className={Margins.bottom16} />
                         </>
                     ) : (
                         <Paragraph className={Margins.bottom16}>
-                            Dieser Channel ist noch nicht verschlüsselt. Lege eine starke Passphrase fest oder generiere einen zufälligen 256-Bit-Schlüssel (128-Bit Quantensicherheit).
+                            This channel is not encrypted yet. Set a shared passphrase or generate a random 256-bit key (128-bit post-quantum security).
                         </Paragraph>
                     )}
 
-                    <Heading className={Margins.bottom8}>Option A: Gemeinsame Passphrase (PBKDF2-SHA512 • 600k)</Heading>
+                    <Heading className={Margins.bottom8}>Option A: Shared Passphrase (PBKDF2-SHA512 • 600k)</Heading>
                     <Paragraph className={Margins.bottom8}>
-                        Alle Personen im Channel mit derselben Passphrase leiten lokal denselben 256-Bit-Schlüssel ab.
+                        Everyone in this channel who enters the same passphrase derives the exact same 256-bit key locally.
                     </Paragraph>
                     <div className={cl("row", Margins.bottom16)}>
                         <div className={cl("grow")}>
@@ -348,7 +348,7 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
                                 type="password"
                                 value={passphrase}
                                 onChange={setPassphrase}
-                                placeholder="Starke geheime Passphrase eingeben…"
+                                placeholder="Enter strong secret passphrase…"
                             />
                         </div>
                         <Button
@@ -356,20 +356,20 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
                             disabled={busy || !passphrase.trim()}
                             onClick={handleDerivePassphrase}
                         >
-                            Aktivieren
+                            Enable
                         </Button>
                     </div>
 
                     <Divider className={Margins.bottom16} />
 
-                    <Heading className={Margins.bottom8}>Option B: Zufälliger 256-Bit-Schlüssel (maximale Entropie)</Heading>
+                    <Heading className={Margins.bottom8}>Option B: Random 256-Bit Key (Maximum Entropy)</Heading>
                     <div className={cl("row", Margins.bottom16)}>
                         <Button variant="secondary" disabled={busy} onClick={() => void handleGenerateRandomChannelKey(false)}>
-                            Neuen 256-Bit-Schlüssel generieren & Token kopieren
+                            Generate New 256-Bit Key & Copy Token
                         </Button>
                     </div>
 
-                    <Heading className={Margins.bottom8}>Option C: Einladungs-Token importieren</Heading>
+                    <Heading className={Margins.bottom8}>Option C: Import Invite Token</Heading>
                     <div className={cl("row")}>
                         <div className={cl("grow")}>
                             <TextInput
@@ -383,7 +383,7 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
                             disabled={!inviteTokenInput.trim()}
                             onClick={handleImportInviteToken}
                         >
-                            Importieren
+                            Import
                         </Button>
                     </div>
                 </div>
@@ -391,10 +391,10 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
 
             {tab === "manage" && (
                 <div>
-                    <Heading className={Margins.bottom8}>Hybrid-PQ Kontakte ({allPeers.length})</Heading>
+                    <Heading className={Margins.bottom8}>Hybrid PQ Contacts ({allPeers.length})</Heading>
                     {allPeers.length === 0 ? (
                         <Paragraph className={Margins.bottom16}>
-                            Noch keine Kontakte. Öffne eine DM und klicke das Schloss-Icon in der Chatleiste.
+                            No contacts yet. Open a DM and click the lock icon in the chat bar (or run /e2ee-handshake).
                         </Paragraph>
                     ) : (
                         <div className={cl("list", Margins.bottom16)}>
@@ -405,7 +405,7 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
                                     <div key={p.userId} className={cl("list-item")}>
                                         <div>
                                             <strong>{u?.globalName || u?.username || p.username || p.userId}</strong>
-                                            <div className={cl("muted")}>Sicherheitsnummer: {p.safetyNumber}</div>
+                                            <div className={cl("muted")}>Safety Number: {p.safetyNumber}</div>
                                         </div>
                                         <div className={cl("row")}>
                                             <Button
@@ -413,14 +413,14 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
                                                 variant={active ? "positive" : "secondary"}
                                                 onClick={() => void setPeerEncryptionOverride(p.userId, !active)}
                                             >
-                                                {active ? "Aktiv" : "Pausiert"}
+                                                {active ? "Active" : "Paused"}
                                             </Button>
                                             <Button
                                                 size="xs"
                                                 variant="dangerSecondary"
                                                 onClick={() => void removePeer(p.userId)}
                                             >
-                                                Entfernen
+                                                Remove
                                             </Button>
                                         </div>
                                     </div>
@@ -431,10 +431,10 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
 
                     <Divider className={Margins.bottom16} />
 
-                    <Heading className={Margins.bottom8}>Ausgewählte verschlüsselte Channels ({allChannels.length})</Heading>
+                    <Heading className={Margins.bottom8}>Selected Encrypted Channels ({allChannels.length})</Heading>
                     {allChannels.length === 0 ? (
                         <Paragraph>
-                            Noch keine Channels konfiguriert. Rechtsklicke einen Channel oder öffne ihn und klicke auf das Schloss-Icon.
+                            No channels configured yet. Right-click a channel or click the lock icon inside any channel.
                         </Paragraph>
                     ) : (
                         <div className={cl("list")}>
@@ -445,7 +445,7 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
                                     <div key={ch.channelId} className={cl("list-item")}>
                                         <div>
                                             <strong>{label}</strong>
-                                            <div className={cl("muted")}>ID: {ch.channelId} • Key-ID: {ch.keyId}</div>
+                                            <div className={cl("muted")}>ID: {ch.channelId} • Key ID: {ch.keyId}</div>
                                         </div>
                                         <div className={cl("row")}>
                                             <Button
@@ -453,14 +453,14 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
                                                 variant={ch.enabled ? "positive" : "secondary"}
                                                 onClick={() => void setChannelEnabled(ch.channelId, !ch.enabled)}
                                             >
-                                                {ch.enabled ? "Aktiv" : "Pausiert"}
+                                                {ch.enabled ? "Active" : "Paused"}
                                             </Button>
                                             <Button
                                                 size="xs"
                                                 variant="dangerSecondary"
                                                 onClick={() => void removeChannelKey(ch.channelId)}
                                             >
-                                                Löschen
+                                                Delete
                                             </Button>
                                         </div>
                                     </div>
@@ -473,9 +473,9 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
 
             {tab === "identity" && (
                 <div>
-                    <Heading className={Margins.bottom8}>Deine Hybrid-PQ Identität (ECDH P-384 + ML-KEM-768)</Heading>
+                    <Heading className={Margins.bottom8}>Your Hybrid PQ Identity (ECDH P-384 + ML-KEM-768)</Heading>
                     <div className={cl("card", Margins.bottom16)}>
-                        <div className={cl("card-label")}>Dein Identitäts-Fingerprint (SHA-512)</div>
+                        <div className={cl("card-label")}>Identity Fingerprint (SHA-512)</div>
                         <code className={cl("code-block")}>{myFingerprint}</code>
                     </div>
 
@@ -485,28 +485,28 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
                             variant="primary"
                             onClick={() => {
                                 navigator.clipboard?.writeText(exportBackupJson());
-                                showE2eeToast("Komplettes PQ-Backup (JSON) in Zwischenablage kopiert!", "success");
+                                showE2eeToast("Full PQ backup (JSON) copied to clipboard!", "success");
                             }}
                         >
-                            Backup exportieren (JSON)
+                            Export Backup (JSON)
                         </Button>
                         <Button
                             size="small"
                             variant="dangerSecondary"
                             onClick={async () => {
                                 await regenerateIdentity();
-                                showE2eeToast("Neue Hybrid-PQ Identität generiert. Sende deinen Kontakten einen neuen Handshake.");
+                                showE2eeToast("New Hybrid PQ identity generated. Send a new handshake to your contacts.");
                             }}
                         >
-                            Neue Identität generieren
+                            Regenerate Identity
                         </Button>
                     </div>
 
                     <Divider className={Margins.bottom16} />
 
-                    <Heading className={Margins.bottom8}>Backup wiederherstellen</Heading>
+                    <Heading className={Margins.bottom8}>Restore Backup</Heading>
                     <Paragraph className={Margins.bottom8}>
-                        Füge dein exportiertes E2EE-v2 JSON-Backup ein, um Identität, Kontakte und Channel-Schlüssel wiederherzustellen.
+                        Paste your exported E2EE v2 JSON backup to restore your identity, contacts, and channel keys.
                     </Paragraph>
                     <div className={cl("row")}>
                         <div className={cl("grow")}>
@@ -524,7 +524,7 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
                                     const res = await importBackupJson(backupInput);
                                     setBackupInput("");
                                     showE2eeToast(
-                                        `Backup geladen: ${res.peers} Kontakte, ${res.channels} Channels`,
+                                        `Backup restored: ${res.peers} contacts, ${res.channels} channels`,
                                         "success"
                                     );
                                 } catch (err) {
@@ -532,7 +532,7 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
                                 }
                             }}
                         >
-                            Importieren
+                            Import
                         </Button>
                     </div>
                 </div>

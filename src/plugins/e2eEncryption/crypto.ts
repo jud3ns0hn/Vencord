@@ -96,7 +96,7 @@ function concatBytes(...arrays: Uint8Array[]): Uint8Array<ArrayBuffer> {
 function padPlaintext(plaintext: string): Uint8Array<ArrayBuffer> {
     const plainBytes = textEncoder.encode(plaintext);
     if (plainBytes.length > 65535) {
-        throw new Error("Nachricht zu lang für E2EE-Padding");
+        throw new Error("Message is too long for E2EE padding");
     }
     const rawLen = 2 + plainBytes.length;
     const paddedLen = Math.ceil(rawLen / PADDING_BLOCK_SIZE) * PADDING_BLOCK_SIZE;
@@ -116,11 +116,11 @@ function padPlaintext(plaintext: string): Uint8Array<ArrayBuffer> {
 
 function unpadPlaintext(padded: Uint8Array): string {
     if (padded.length < 2) {
-        throw new Error("Ungültiges Padding");
+        throw new Error("Invalid padding");
     }
     const plainLen = (padded[0] << 8) | padded[1];
     if (2 + plainLen > padded.length) {
-        throw new Error("Beschädigte Nachrichtenlänge");
+        throw new Error("Corrupted message length");
     }
     return textDecoder.decode(padded.subarray(2, 2 + plainLen));
 }
@@ -207,7 +207,7 @@ async function importP384PrivateKey(jwk: JsonWebKey): Promise<CryptoKey> {
 export async function importP384PublicKey(p384PubB64: string): Promise<CryptoKey> {
     const raw = base64UrlToBytes(p384PubB64);
     if (raw.length !== 97 || raw[0] !== 0x04) {
-        throw new Error("Ungültiger ECDH P-384 Public Key");
+        throw new Error("Invalid ECDH P-384 public key");
     }
     return crypto.subtle.importKey(
         "raw",
@@ -221,7 +221,7 @@ export async function importP384PublicKey(p384PubB64: string): Promise<CryptoKey
 export function validateMlkemPublicKey(mlkemPubB64: string): Uint8Array<ArrayBuffer> {
     const raw = base64UrlToBytes(mlkemPubB64);
     if (raw.length !== 1184) {
-        throw new Error("Ungültiger ML-KEM-768 Public Key");
+        throw new Error("Invalid ML-KEM-768 public key");
     }
     return raw;
 }
@@ -229,7 +229,7 @@ export function validateMlkemPublicKey(mlkemPubB64: string): Uint8Array<ArrayBuf
 export function validateMlkemCiphertext(mlkemCtB64: string): Uint8Array<ArrayBuffer> {
     const raw = base64UrlToBytes(mlkemCtB64);
     if (raw.length !== 1088) {
-        throw new Error("Ungültiger ML-KEM-768 Ciphertext");
+        throw new Error("Invalid ML-KEM-768 ciphertext");
     }
     return raw;
 }
@@ -391,7 +391,7 @@ export async function completeHybridAck(params: {
     const expectedTag = base64UrlToBytes(confirmTagB64);
     const receivedTag = base64UrlToBytes(params.confirmTagB64);
     if (!constantTimeEqual(expectedTag, receivedTag)) {
-        throw new Error("Hybrid-PQ Key-Confirmation fehlgeschlagen (möglicher MITM oder veralteter Handshake)");
+        throw new Error("Hybrid PQ key confirmation failed (possible MITM or stale handshake)");
     }
 
     const safetyNumber = await computeSessionSafetyNumber(dmRootKeyB64, params.myUserId, params.peerUserId);
@@ -408,7 +408,7 @@ async function derivePerMessageAesKey(
 ): Promise<CryptoKey> {
     const rootBytes = base64UrlToBytes(rootKeyB64);
     if (rootBytes.length !== 32) {
-        throw new Error("Root-Schlüssel muss 256 Bit (32 Bytes) lang sein");
+        throw new Error("Root key must be 256 bits (32 bytes)");
     }
     const hkdfKey = await crypto.subtle.importKey("raw", rootBytes, "HKDF", false, ["deriveKey"]);
     return crypto.subtle.deriveKey(
@@ -464,7 +464,7 @@ async function decryptWithPerMessageKey(
 ): Promise<string> {
     const combined = base64UrlToBytes(payloadB64);
     if (combined.length < 32 + 12 + 16 + 2) {
-        throw new Error("Ciphertext zu kurz");
+        throw new Error("Ciphertext is too short");
     }
     const msgSalt = new Uint8Array(combined.buffer.slice(0, 32));
     const iv = new Uint8Array(combined.buffer.slice(32, 44));
@@ -590,7 +590,7 @@ export async function decryptChannelKeyInvite(
     const json = await decryptWithPerMessageKey(dmRootKeyB64, payloadB64, "chkey", dmChannelId, authorId);
     const parsed = JSON.parse(json) as ChannelKeyInvitePayload;
     if (!parsed?.channelId || !parsed?.keyB64) {
-        throw new Error("Ungültige Channel-Key-Einladung");
+        throw new Error("Invalid channel key invite");
     }
     return parsed;
 }
