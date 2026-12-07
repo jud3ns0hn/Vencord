@@ -9,6 +9,7 @@ import { FormSwitch } from "@components/FormSwitch";
 import { Heading } from "@components/Heading";
 import { Margins } from "@components/margins";
 import { Paragraph } from "@components/Paragraph";
+import { classes } from "@utils/misc";
 import { Channel, RenderModalProps } from "@vencord/discord-types";
 import { ChannelStore, Modal, openModal, TextInput, useEffect, UserStore, useState } from "@webpack/common";
 
@@ -147,7 +148,7 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
             title="🛡️ Post-Quantum End-to-End Encryption (E2EE v2)"
             size="md"
         >
-            <div className={cl("card", Margins.bottom16)}>
+            <div className={classes(cl("card"), Margins.bottom16)}>
                 <div className={cl("card-label")}>Active Crypto Suite</div>
                 <div className={cl("muted")}>{PROTOCOL_SUITE_LABEL}</div>
                 <div className={cl("muted")}>Per-Message HKDF-SHA512 • 32-Byte Bucket Padding • AAD Binding</div>
@@ -203,12 +204,12 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
                                 hideBorder
                             />
 
-                            <div className={cl("card", Margins.top8, Margins.bottom16)}>
+                            <div className={classes(cl("card"), Margins.top8, Margins.bottom16)}>
                                 <div className={cl("card-label")}>Shared Safety Number (compare out-of-band to verify no MITM)</div>
                                 <code className={cl("code-block")}>{peer.safetyNumber}</code>
                             </div>
 
-                            <div className={cl("row", Margins.bottom16)}>
+                            <div className={classes(cl("row"), Margins.bottom16)}>
                                 <Button size="small" variant="secondary" disabled={busy} onClick={handleSendHandshake}>
                                     🔄 Rotate Key (New PQ Handshake)
                                 </Button>
@@ -299,7 +300,7 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
                                 hideBorder
                             />
 
-                            <div className={cl("row", Margins.top8, Margins.bottom16)}>
+                            <div className={classes(cl("row"), Margins.top8, Margins.bottom16)}>
                                 <Button
                                     size="small"
                                     variant="primary"
@@ -342,7 +343,7 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
                     <Paragraph className={Margins.bottom8}>
                         Everyone in this channel who enters the same passphrase derives the exact same 256-bit key locally.
                     </Paragraph>
-                    <div className={cl("row", Margins.bottom16)}>
+                    <div className={classes(cl("row"), Margins.bottom16)}>
                         <div className={cl("grow")}>
                             <TextInput
                                 type="password"
@@ -363,7 +364,7 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
                     <Divider className={Margins.bottom16} />
 
                     <Heading className={Margins.bottom8}>Option B: Random 256-Bit Key (Maximum Entropy)</Heading>
-                    <div className={cl("row", Margins.bottom16)}>
+                    <div className={classes(cl("row"), Margins.bottom16)}>
                         <Button variant="secondary" disabled={busy} onClick={() => void handleGenerateRandomChannelKey(false)}>
                             Generate New 256-Bit Key & Copy Token
                         </Button>
@@ -397,7 +398,7 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
                             No contacts yet. Open a DM and click the lock icon in the chat bar (or run /e2ee-handshake).
                         </Paragraph>
                     ) : (
-                        <div className={cl("list", Margins.bottom16)}>
+                        <div className={classes(cl("list"), Margins.bottom16)}>
                             {allPeers.map(p => {
                                 const u = UserStore.getUser(p.userId);
                                 const active = isDmEncryptionActive(p.userId, autoEncryptKnownPeers);
@@ -474,12 +475,12 @@ function E2eeModalContent({ rootProps, channel }: { rootProps: RenderModalProps;
             {tab === "identity" && (
                 <div>
                     <Heading className={Margins.bottom8}>Your Hybrid PQ Identity (ECDH P-384 + ML-KEM-768)</Heading>
-                    <div className={cl("card", Margins.bottom16)}>
+                    <div className={classes(cl("card"), Margins.bottom16)}>
                         <div className={cl("card-label")}>Identity Fingerprint (SHA-512)</div>
                         <code className={cl("code-block")}>{myFingerprint}</code>
                     </div>
 
-                    <div className={cl("row", Margins.bottom16)}>
+                    <div className={classes(cl("row"), Margins.bottom16)}>
                         <Button
                             size="small"
                             variant="primary"
