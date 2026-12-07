@@ -4,7 +4,7 @@
  */
 
 import { Button } from "@components/Button";
-import { openImageModal, sendMessage } from "@utils/discord";
+import { sendMessage } from "@utils/discord";
 import { Message, MessageAttachment } from "@vencord/discord-types";
 import { ChannelStore, openModal, useEffect, UserStore, useState } from "@webpack/common";
 
@@ -130,36 +130,50 @@ function DecryptedAttachmentCard({
     const isVideo = view.mimeType.startsWith("video/");
     const isAudio = view.mimeType.startsWith("audio/");
 
-    const openVideoLightbox = () => {
-        openModal(modalProps => (
-            <div
-                className={cl("lightbox-backdrop")}
-                onClick={modalProps.onClose}
-            >
-                <div
-                    className={cl("lightbox-content")}
-                    onClick={e => e.stopPropagation()}
-                >
-                    <video
-                        src={view.blobUrl}
-                        controls
-                        autoPlay
-                        className={cl("lightbox-video")}
-                    />
-                    <div className={cl("lightbox-footer")}>
-                        <span>{view.name} ({formatBytes(view.size)})</span>
-                        <div className={cl("row")}>
-                            <a href={view.blobUrl} download={view.name} className={cl("copy-btn")}>
-                                Download
-                            </a>
-                            <button type="button" className={cl("copy-btn")} onClick={modalProps.onClose}>
-                                Close
-                            </button>
+    const openMediaLightbox = (kind: "image" | "video") => {
+        function LightboxInner({ onClose }: { onClose: () => void; }) {
+            const [zoomed, setZoomed] = useState(false);
+
+            return (
+                <div className={cl("lightbox-backdrop")} onClick={onClose}>
+                    <div className={cl("lightbox-content")} onClick={e => e.stopPropagation()}>
+                        {kind === "image" ? (
+                            <img
+                                src={view!.blobUrl}
+                                alt={view!.name}
+                                className={cl("lightbox-img", zoomed ? "lightbox-img-zoomed" : undefined)}
+                                onClick={() => setZoomed(z => !z)}
+                            />
+                        ) : (
+                            <video
+                                src={view!.blobUrl}
+                                controls
+                                autoPlay
+                                className={cl("lightbox-video")}
+                            />
+                        )}
+                        <div className={cl("lightbox-footer")}>
+                            <span>{view!.name} ({formatBytes(view!.size)})</span>
+                            <div className={cl("row")}>
+                                {kind === "image" && (
+                                    <button type="button" className={cl("copy-btn")} onClick={() => setZoomed(z => !z)}>
+                                        {zoomed ? "Fit to Screen" : "Zoom"}
+                                    </button>
+                                )}
+                                <a href={view!.blobUrl} download={view!.name} className={cl("copy-btn")}>
+                                    Download
+                                </a>
+                                <button type="button" className={cl("copy-btn")} onClick={onClose}>
+                                    Close
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
-            </div>
-        ));
+            );
+        }
+
+        openModal(modalProps => <LightboxInner onClose={modalProps.onClose} />);
     };
 
     return (
@@ -173,7 +187,7 @@ function DecryptedAttachmentCard({
                     <button
                         type="button"
                         className={cl("copy-btn")}
-                        onClick={openVideoLightbox}
+                        onClick={() => openMediaLightbox("video")}
                     >
                         Expand
                     </button>
@@ -191,16 +205,7 @@ function DecryptedAttachmentCard({
                     src={view.blobUrl}
                     alt={view.name}
                     className={cl("media-img")}
-                    onClick={e => {
-                        const img = e.currentTarget;
-                        openImageModal({
-                            url: view.blobUrl,
-                            original: view.blobUrl,
-                            width: img.naturalWidth || 800,
-                            height: img.naturalHeight || 600,
-                            alt: view.name
-                        });
-                    }}
+                    onClick={() => openMediaLightbox("image")}
                 />
             )}
             {isVideo && (

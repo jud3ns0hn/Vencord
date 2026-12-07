@@ -252,13 +252,30 @@
 .vc-e2ee-lightbox-content {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    max-width: 90vw;
-    max-height: 90vh;
+    align-items: center;
+    gap: 10px;
+    max-width: 92vw;
+    max-height: 92vh;
+    overflow: auto;
+}
+
+.vc-e2ee-lightbox-img {
+    display: block;
+    max-width: 88vw;
+    max-height: 82vh;
+    border-radius: 8px;
+    object-fit: contain;
+    cursor: zoom-in;
+}
+
+.vc-e2ee-lightbox-img.vc-e2ee-lightbox-img-zoomed {
+    max-width: none;
+    max-height: none;
+    cursor: zoom-out;
 }
 
 .vc-e2ee-lightbox-video {
-    max-width: 90vw;
+    max-width: 88vw;
     max-height: 82vh;
     border-radius: 8px;
     background: #000;
@@ -268,6 +285,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    width: 100%;
     gap: 12px;
     color: var(--text-normal);
     font-size: 0.85rem;
