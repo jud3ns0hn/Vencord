@@ -19,6 +19,7 @@ import { E2eeChatBarButton } from "./components/ChatBarLockButton";
 import { DecryptedAccessory } from "./components/DecryptedAccessory";
 import { openE2eeModal } from "./components/E2eeModal";
 import { LockIcon } from "./components/Icons";
+import { E2eeMessageBadge } from "./components/MessageBadge";
 import {
     encryptChannelMessage,
     encryptDmMessage,
@@ -156,6 +157,8 @@ export default definePlugin({
         !props.isMessageSnapshot
             ? <DecryptedAccessory message={props.message} />
             : null,
+
+    renderMessageDecoration: props => <E2eeMessageBadge {...props} />,
 
     flux: {
         MESSAGE_CREATE({ message }: { message: Message; }) {

@@ -196,3 +196,37 @@
     margin-top: 6px;
     width: min(360px, 100%);
 }
+
+.vc-e2ee-msg-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    margin-left: 4px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 700;
+    line-height: 1.25;
+    vertical-align: middle;
+    cursor: pointer;
+    user-select: none;
+    letter-spacing: 0.02em;
+}
+
+.vc-e2ee-msg-badge-decrypted {
+    background: rgba(35, 165, 90, 0.16);
+    color: var(--status-positive, #23a55a);
+    border: 1px solid rgba(35, 165, 90, 0.38);
+}
+
+.vc-e2ee-msg-badge-handshake {
+    background: rgba(88, 101, 242, 0.16);
+    color: var(--brand-400, #7983f5);
+    border: 1px solid rgba(88, 101, 242, 0.38);
+}
+
+.vc-e2ee-msg-badge-locked {
+    background: rgba(218, 55, 60, 0.16);
+    color: var(--status-danger, #f23f42);
+    border: 1px solid rgba(218, 55, 60, 0.38);
+}
