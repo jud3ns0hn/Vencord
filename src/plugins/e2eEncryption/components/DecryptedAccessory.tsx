@@ -36,7 +36,7 @@ import {
     useE2eeState
 } from "../storage";
 import { openE2eeModal } from "./E2eeModal";
-import { cl, KeyIcon, LockIcon } from "./Icons";
+import { cl, KeyIcon, LockIcon, UnlockIcon } from "./Icons";
 
 type DecryptResult =
     | { status: "loading"; }
@@ -62,10 +62,10 @@ function isMessageEncrypted(msg: Message | undefined): boolean {
 }
 
 /**
- * Returns true if this message is visually grouped under an earlier message from the same
- * author (no own username header) whose encryption status differs from this message's status.
+ * Returns true if this message is visually grouped under the immediately previous message
+ * from the same author (no own username header) AND the encryption status changed from that previous message.
  */
-function differsFromGroupHeader(message: Message): boolean {
+function differsFromPreviousInGroup(message: Message): boolean {
     if (message.type !== 0) return false; // Replies always render their own header
     const msgs: Message[] | undefined = (MessageStore.getMessages(message.channel_id) as any)?._array;
     if (!msgs || msgs.length < 2) return false;
@@ -73,22 +73,14 @@ function differsFromGroupHeader(message: Message): boolean {
     const idx = msgs.findIndex(m => m.id === message.id);
     if (idx <= 0) return false;
 
+    const prev = msgs[idx - 1];
+    if (!prev || prev.author?.id !== message.author?.id) return false;
+
     const GROUP_WINDOW_MS = 7 * 60 * 1000;
     const toMs = (ts: any) => (ts instanceof Date ? ts.getTime() : typeof ts?.valueOf === "function" ? Number(ts.valueOf()) : Number(ts) || 0);
+    if (toMs(message.timestamp) - toMs(prev.timestamp) > GROUP_WINDOW_MS) return false;
 
-    // Walk back to the first message of the current Discord message group
-    let headIdx = idx;
-    while (headIdx > 0) {
-        const cur = msgs[headIdx];
-        const prev = msgs[headIdx - 1];
-        if (!prev || prev.author?.id !== cur.author?.id) break;
-        if (cur.type !== 0) break;
-        if (toMs(cur.timestamp) - toMs(prev.timestamp) > GROUP_WINDOW_MS) break;
-        headIdx--;
-    }
-
-    if (headIdx === idx) return false; // This message IS the group header
-    return isMessageEncrypted(msgs[headIdx]) !== isMessageEncrypted(message);
+    return isMessageEncrypted(prev) !== isMessageEncrypted(message);
 }
 
 export function DecryptedAccessory({ message }: { message: Message; }) {
@@ -97,7 +89,7 @@ export function DecryptedAccessory({ message }: { message: Message; }) {
     const packet = parseWirePacket(message.content);
     const encryptedAttachments = (message.attachments ?? []).filter(att => isEncryptedAttachmentName(att.filename));
     const [textReady, setTextReady] = useState(false);
-    const statusChangedInGroup = differsFromGroupHeader(message);
+    const statusChangedInGroup = differsFromPreviousInGroup(message);
 
     // Hide raw [E2EE2:...] ciphertext & raw .e2ee.bin attachment cards when onlyShowDecrypted is enabled
     useEffect(() => {
@@ -150,7 +142,8 @@ export function DecryptedAccessory({ message }: { message: Message; }) {
                     className={cl("msg-badge", "msg-badge-unencrypted", "inline-badge")}
                     onClick={() => openE2eeModal(channel)}
                 >
-                    <span>🔓 Unencrypted</span>
+                    <UnlockIcon width={11} height={11} />
+                    <span>Unencrypted</span>
                 </span>
             </div>
         );
